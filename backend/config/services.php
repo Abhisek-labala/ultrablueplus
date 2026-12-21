@@ -25,7 +25,7 @@ return [
 
     'gstin' => [
         'api_key' => env('GSTIN_API_KEY'),
-        'base_url' => env('GSTIN_API_BASE_URL', 'https://gstin.cloud/api/v1'),
+        'base_url' => env('GSTIN_API_BASE_URL', 'https://www.gstinapi.in'),
     ],
 
     'sms' => [
