@@ -162,12 +162,14 @@ export const LoginPage = ({ onLoginSuccess, onBackToWebsite, initialRole = ROLES
         setGstSearchResult(res);
         setGstSearchError('');
         const autoCompanyName = res.data?.trade_name || res.data?.legal_name || res.data?.company_name || '';
+        const autoLegalName = res.data?.legal_name || '';
         const rawCity = res.data?.district || res.data?.city || '';
         const rawState = res.data?.state || '';
 
         setRegForm(prev => ({
           ...prev,
           gstin: rawGstin,
+          fullName: autoLegalName || prev.fullName,
           companyName: autoCompanyName || prev.companyName,
           location: rawCity ? `${rawCity}, ${rawState}` : (rawState || prev.location),
           address: res.data?.address || '',

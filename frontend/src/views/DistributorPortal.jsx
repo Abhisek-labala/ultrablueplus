@@ -97,12 +97,14 @@ export const DistributorPortal = ({ authUser, activeTab: externalTab, onTabChang
         setGstSearchResult(res);
         setGstSearchError('');
         const autoCompanyName = res.data?.trade_name || res.data?.legal_name || res.data?.company_name || '';
+        const autoLegalName = res.data?.legal_name || '';
         const rawCity = res.data?.district || res.data?.city || '';
         const rawState = res.data?.state || '';
 
         setSignupForm(prev => ({
           ...prev,
           gstin: rawGstin,
+          contactPerson: autoLegalName || prev.contactPerson,
           companyName: autoCompanyName || prev.companyName,
           city: rawCity ? `${rawCity}, ${rawState}` : (rawState || prev.city),
           state: rawState || prev.state,

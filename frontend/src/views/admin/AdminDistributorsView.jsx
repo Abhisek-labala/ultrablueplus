@@ -301,6 +301,7 @@ export const AdminDistributorsView = ({
           const updated = {
             ...prev,
             gstin: rawGstin,
+            contactPerson: res.data?.legal_name || prev.contactPerson,
             companyName: autoCompanyName || prev.companyName,
             state: matchedState || prev.state,
             city: matchedCity || prev.city,
