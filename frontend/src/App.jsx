@@ -11,7 +11,7 @@ import { DistributorPortal } from './views/DistributorPortal';
 import { SalesOperatorTerminal } from './views/SalesOperatorTerminal';
 import { VendorPortal } from './views/VendorPortal';
 import { AdminDashboard } from './views/AdminDashboard';
-import { PromotionAPI } from './services/api';
+import { AuthAPI, PromotionAPI } from './services/api';
 import { ROLES } from './config/roles';
 import { ToastProvider } from './context/ToastContext';
 import './styles/tokens.css';
@@ -247,11 +247,22 @@ function AppContent() {
       .catch(() => setNotifications([]));
   }, []);
 
-  // Restore authenticated session on mount if available
+  // Restore authenticated session on mount and refresh user profile (e.g. reassigned hub/status) from DB
   useEffect(() => {
     const session = JWT_AUTH.getSession();
     if (session && session.user) {
       setAuthUser(session.user);
+      if (session.token) {
+        AuthAPI.verifyToken(session.token)
+          .then(freshUser => {
+            if (freshUser) {
+              const mergedUser = { ...session.user, ...freshUser };
+              JWT_AUTH.saveSession(session.token, mergedUser);
+              setAuthUser(mergedUser);
+            }
+          })
+          .catch(() => {});
+      }
     }
   }, []);
 

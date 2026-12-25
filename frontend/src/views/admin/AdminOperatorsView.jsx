@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Shield, 
-  Plus, 
-  Download, 
-  CheckCircle2, 
-  KeyRound, 
-  MapPin, 
+import {
+  Shield,
+  Plus,
+  Download,
+  CheckCircle2,
+  KeyRound,
+  MapPin,
   Power,
   Building2,
   Edit2,
@@ -50,23 +50,23 @@ const validatePin = (pin) => {
   return '';
 };
 
-export const AdminOperatorsView = ({ 
-  operators = [], 
-  locations = [], 
-  onRefresh, 
-  onShowToast, 
-  exportToCSV 
+export const AdminOperatorsView = ({
+  operators = [],
+  locations = [],
+  onRefresh,
+  onShowToast,
+  exportToCSV
 }) => {
   const [isAddOperatorModalOpen, setIsAddOperatorModalOpen] = useState(false);
   const [isResetPinModalOpen, setIsResetPinModalOpen] = useState(false);
   const [isReassignDepotModalOpen, setIsReassignDepotModalOpen] = useState(false);
   const [isManageDepotsModalOpen, setIsManageDepotsModalOpen] = useState(false);
   const [isEditDepotModalOpen, setIsEditDepotModalOpen] = useState(false);
-  
+
   const [selectedOperatorForAction, setSelectedOperatorForAction] = useState(null);
   const [newPinValue, setNewPinValue] = useState('');
   const [newDepotValue, setNewDepotValue] = useState('');
-  
+
   // Dynamic database-driven depots and territories
   const [databaseLocations, setDatabaseLocations] = useState(locations || []);
   const [databaseTerritories, setDatabaseTerritories] = useState({});
@@ -123,7 +123,7 @@ export const AdminOperatorsView = ({
       setDatabaseTerritories(data || {});
       const firstState = Object.keys(data || {})[0] || '';
       const firstCity = firstState && data[firstState] ? (typeof data[firstState][0] === 'string' ? data[firstState][0] : data[firstState][0]?.city) : '';
-      
+
       setNewDepotForm(prev => ({
         ...prev,
         state: prev.state || firstState,
@@ -149,16 +149,16 @@ export const AdminOperatorsView = ({
   const activeLocations = databaseLocations.filter(l => l.is_active !== false && l.is_active !== 0);
 
   const depotOptions = [
-    { value: '', label: '-- Select Depot / Dispenser Station (from DB) --' },
-    ...activeLocations.map(l => ({ 
-      value: l.name, 
-      label: `${l.name} (${l.city || l.state || 'Hub'})` 
+    { value: '', label: '-- Select Depot / Dispenser Station--' },
+    ...activeLocations.map(l => ({
+      value: l.name,
+      label: `${l.name} (${l.city || l.state || 'Hub'})`
     })),
-    { value: 'Other', label: '+ Add New Depot to DB' }
+    { value: 'Other', label: '+ Add New Depot' }
   ];
 
   const stateOptions = [
-    { value: '', label: '-- Select State (from DB) --' },
+    { value: '', label: '-- Select State--' },
     ...Object.keys(databaseTerritories).sort().map(s => ({ value: s, label: s })),
     { value: 'Other', label: '+ Add New State' }
   ];
@@ -166,7 +166,7 @@ export const AdminOperatorsView = ({
   const getCityOptions = (stateName, currentCity) => {
     if (!stateName || stateName === 'Other') return [{ value: '', label: '-- Select State First --' }];
     const cityList = (databaseTerritories[stateName] || []).map(item => (typeof item === 'string' ? item : item.city));
-    const list = [{ value: '', label: '-- Select City (from DB) --' }];
+    const list = [{ value: '', label: '-- Select City--' }];
     cityList.forEach(c => {
       list.push({ value: c, label: c });
     });
@@ -185,8 +185,8 @@ export const AdminOperatorsView = ({
     }
 
     let finalState = newDepotForm.state === 'Other' ? newDepotForm.customState.trim() : newDepotForm.state.trim();
-    let finalCity = (newDepotForm.state === 'Other' || newDepotForm.city === 'Other') 
-      ? newDepotForm.customCity.trim() 
+    let finalCity = (newDepotForm.state === 'Other' || newDepotForm.city === 'Other')
+      ? newDepotForm.customCity.trim()
       : newDepotForm.city.trim();
 
     if (!finalState) {
@@ -249,8 +249,8 @@ export const AdminOperatorsView = ({
     }
 
     let finalState = editingDepot.state === 'Other' ? editingDepot.customState.trim() : editingDepot.state.trim();
-    let finalCity = (editingDepot.state === 'Other' || editingDepot.city === 'Other') 
-      ? editingDepot.customCity.trim() 
+    let finalCity = (editingDepot.state === 'Other' || editingDepot.city === 'Other')
+      ? editingDepot.customCity.trim()
       : editingDepot.city.trim();
 
     if (!finalState) {
@@ -318,8 +318,8 @@ export const AdminOperatorsView = ({
   const handleCreateOperatorSubmit = async (e) => {
     e.preventDefault();
     const errors = {};
-    const finalDepot = newOperatorForm.assignedDepot === 'Other' 
-      ? newOperatorForm.customDepotName.trim() 
+    const finalDepot = newOperatorForm.assignedDepot === 'Other'
+      ? newOperatorForm.customDepotName.trim()
       : newOperatorForm.assignedDepot.trim();
 
     const errName = validateName(newOperatorForm.name);
@@ -423,7 +423,8 @@ export const AdminOperatorsView = ({
 
   const handleOpenReassignDepot = (op) => {
     setSelectedOperatorForAction(op);
-    setNewDepotValue(op.assignedDepot || (activeLocations[0] && activeLocations[0].name) || '');
+    const matchedLoc = activeLocations.find(l => l.name === op.assignedDepot);
+    setNewDepotValue(matchedLoc ? matchedLoc.name : ((activeLocations[0] && activeLocations[0].name) || ''));
     setIsReassignDepotModalOpen(true);
   };
 
@@ -434,7 +435,7 @@ export const AdminOperatorsView = ({
       await OperatorAPI.reassignDepot(selectedOperatorForAction.id, newDepotValue);
       if (onShowToast) onShowToast(`Reassigned ${selectedOperatorForAction.name} to ${newDepotValue}`);
       setIsReassignDepotModalOpen(false);
-      if (onRefresh) onRefresh();
+      if (onRefresh) await onRefresh();
     } catch (err) {
       if (onShowToast) onShowToast(err.message || 'Error reassigning depot.');
     }
@@ -460,7 +461,7 @@ export const AdminOperatorsView = ({
             loadTerritories();
             setIsManageDepotsModalOpen(true);
           }}>
-            Manage Depots in DB
+            Manage Depots
           </Button>
           <Button size="sm" variant="secondary" icon={Download} onClick={() => exportToCSV('UltraBlue_Operators', operators)}>
             Export Operators CSV
@@ -498,7 +499,7 @@ export const AdminOperatorsView = ({
             )
           },
           {
-            header: 'Assigned Station Depot (DB)',
+            header: 'Assigned Station Depot',
             accessor: 'assignedDepot',
             render: (val) => (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -517,8 +518,8 @@ export const AdminOperatorsView = ({
             accessor: 'id',
             render: (val, row) => (
               <div style={{ display: 'flex', gap: '6px' }}>
-                <Button 
-                  size="sm" 
+                <Button
+                  size="sm"
                   variant="secondary"
                   icon={KeyRound}
                   onClick={() => handleOpenResetPin(row)}
@@ -526,8 +527,8 @@ export const AdminOperatorsView = ({
                 >
                   PIN
                 </Button>
-                <Button 
-                  size="sm" 
+                <Button
+                  size="sm"
                   variant="secondary"
                   icon={MapPin}
                   onClick={() => handleOpenReassignDepot(row)}
@@ -535,8 +536,8 @@ export const AdminOperatorsView = ({
                 >
                   Hub
                 </Button>
-                <Button 
-                  size="sm" 
+                <Button
+                  size="sm"
                   variant={row.status === 'ACTIVE' ? 'ghost' : 'gold'}
                   icon={Power}
                   style={{ color: row.status === 'ACTIVE' ? 'var(--status-danger)' : undefined }}
@@ -563,14 +564,14 @@ export const AdminOperatorsView = ({
         <form noValidate onSubmit={handleCreateOperatorSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Operator Full Name *</label>
-            <Input 
-              value={newOperatorForm.name} 
+            <Input
+              value={newOperatorForm.name}
               onChange={e => {
                 setNewOperatorForm({ ...newOperatorForm, name: e.target.value });
                 if (operatorErrors.name) setOperatorErrors(prev => ({ ...prev, name: null }));
-              }} 
+              }}
               onBlur={() => setOperatorErrors(prev => ({ ...prev, name: validateName(newOperatorForm.name) }))}
-              placeholder="e.g. Ramesh Nayak" 
+              placeholder="e.g. Ramesh Nayak"
               error={operatorErrors.name}
             />
           </div>
@@ -578,37 +579,37 @@ export const AdminOperatorsView = ({
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Email (Login ID) *</label>
-              <Input 
-                type="email" 
-                value={newOperatorForm.email} 
+              <Input
+                type="email"
+                value={newOperatorForm.email}
                 onChange={e => {
                   setNewOperatorForm({ ...newOperatorForm, email: e.target.value });
                   if (operatorErrors.email) setOperatorErrors(prev => ({ ...prev, email: null }));
-                }} 
+                }}
                 onBlur={() => setOperatorErrors(prev => ({ ...prev, email: validateEmail(newOperatorForm.email) }))}
-                placeholder="operator@ultrablueplus.com" 
+                placeholder="operator@ultrablueplus.com"
                 error={operatorErrors.email}
               />
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Mobile Number *</label>
-              <Input 
-                value={newOperatorForm.phone} 
+              <Input
+                value={newOperatorForm.phone}
                 maxLength={10}
                 onChange={e => {
                   const val = e.target.value.replace(/\D/g, '').slice(0, 10);
                   setNewOperatorForm({ ...newOperatorForm, phone: val });
                   if (operatorErrors.phone) setOperatorErrors(prev => ({ ...prev, phone: null }));
-                }} 
+                }}
                 onBlur={() => setOperatorErrors(prev => ({ ...prev, phone: validatePhone(newOperatorForm.phone) }))}
-                placeholder="10-digit mobile number" 
+                placeholder="10-digit mobile number"
                 error={operatorErrors.phone}
               />
             </div>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Assigned Depot / Dispenser Station (Stored in DB) *</label>
+            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Assigned Depot / Dispenser Station *</label>
             <Select
               value={newOperatorForm.assignedDepot}
               onChange={e => {
@@ -633,7 +634,7 @@ export const AdminOperatorsView = ({
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>State (from DB) *</label>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>State*</label>
                   <Select
                     value={newOperatorForm.customDepotState}
                     onChange={e => {
@@ -646,7 +647,7 @@ export const AdminOperatorsView = ({
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>City / Hub (from DB) *</label>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>City / Hub*</label>
                   <Select
                     value={newOperatorForm.customDepotCity}
                     onChange={e => setNewOperatorForm({ ...newOperatorForm, customDepotCity: e.target.value })}
@@ -660,15 +661,15 @@ export const AdminOperatorsView = ({
 
           <div>
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Terminal Login PIN / Password *</label>
-            <Input 
-              type="password" 
-              value={newOperatorForm.password} 
+            <Input
+              type="password"
+              value={newOperatorForm.password}
               onChange={e => {
                 setNewOperatorForm({ ...newOperatorForm, password: e.target.value });
                 if (operatorErrors.password) setOperatorErrors(prev => ({ ...prev, password: null }));
-              }} 
+              }}
               onBlur={() => setOperatorErrors(prev => ({ ...prev, password: validatePin(newOperatorForm.password) }))}
-              placeholder="Set 4+ digit PIN / Password" 
+              placeholder="Set 4+ digit PIN / Password"
               error={operatorErrors.password}
             />
           </div>
@@ -695,12 +696,12 @@ export const AdminOperatorsView = ({
           </p>
           <div>
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>New Terminal PIN / Password</label>
-            <Input 
-              type="password" 
-              value={newPinValue} 
-              onChange={e => setNewPinValue(e.target.value)} 
-              placeholder="e.g. 9842" 
-              required 
+            <Input
+              type="password"
+              value={newPinValue}
+              onChange={e => setNewPinValue(e.target.value)}
+              placeholder="e.g. 9842"
+              required
             />
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
@@ -718,7 +719,7 @@ export const AdminOperatorsView = ({
       >
         <form onSubmit={handleReassignDepotSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Assigned Station Location (from DB)</label>
+            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Assigned Station Location</label>
             <Select
               value={newDepotValue}
               onChange={e => setNewDepotValue(e.target.value)}
@@ -736,11 +737,11 @@ export const AdminOperatorsView = ({
       <Modal
         isOpen={isManageDepotsModalOpen}
         onClose={() => setIsManageDepotsModalOpen(false)}
-        title="Manage Database Depots & Dispenser Stations"
+        title="Manage Depots & Dispenser Stations"
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '80vh', overflowY: 'auto' }}>
           <form onSubmit={handleCreateDepotSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', backgroundColor: 'var(--bg-app)', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-medium)' }}>
-            <strong style={{ fontSize: '13px' }}>Add New Depot / Station Location to DB</strong>
+            <strong style={{ fontSize: '13px' }}>Add New Depot / Station Location</strong>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Depot / Dispenser Station Name *</label>
               <Input
@@ -750,10 +751,10 @@ export const AdminOperatorsView = ({
                 required
               />
             </div>
-            
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>State (from DB) *</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>State*</label>
                 <Select
                   value={newDepotForm.state}
                   onChange={e => {
@@ -767,7 +768,7 @@ export const AdminOperatorsView = ({
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>City / Location Hub (from DB) *</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>City / Location Hub *</label>
                 <Select
                   value={newDepotForm.city}
                   onChange={e => setNewDepotForm({ ...newDepotForm, city: e.target.value })}
@@ -847,7 +848,7 @@ export const AdminOperatorsView = ({
               {databaseLocations.map(loc => {
                 const isActive = loc.is_active !== false && loc.is_active !== 0;
                 return (
-                  <div 
+                  <div
                     key={loc.id || loc.code || loc.name}
                     style={{
                       padding: '10px 14px',
@@ -866,7 +867,7 @@ export const AdminOperatorsView = ({
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <Building2 size={15} color={isActive ? "var(--brand-cyan)" : "var(--text-muted)"} />
                         <strong>{loc.name}</strong>
-                        <span 
+                        <span
                           style={{
                             fontSize: '10px',
                             fontWeight: 700,
@@ -952,7 +953,7 @@ export const AdminOperatorsView = ({
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>State (from DB) *</label>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>State *</label>
               <Select
                 value={editingDepot.state}
                 onChange={e => {
@@ -966,7 +967,7 @@ export const AdminOperatorsView = ({
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>City / Hub (from DB) *</label>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>City / Hub  *</label>
               <Select
                 value={editingDepot.city}
                 onChange={e => setEditingDepot({ ...editingDepot, city: e.target.value })}
