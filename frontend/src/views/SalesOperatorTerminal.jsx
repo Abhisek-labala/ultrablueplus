@@ -181,14 +181,12 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
   const validateCustomerName = (val) => {
     if (!val || !val.trim()) return 'Customer / Fleet Name is required.';
     if (val.trim().length < 3) return 'Customer Name must be at least 3 characters.';
-    if (!/^[a-zA-Z0-9\s\.\,\-\&]{3,100}$/.test(val.trim())) {
-      return 'Customer Name contains invalid characters (letters, numbers, spaces, dots, &, - only).';
-    }
+    if (val.trim().length > 120) return 'Customer Name must be 120 characters or fewer.';
     return '';
   };
 
   const validateCustomerPhone = (val) => {
-    if (!val || !val.trim()) return 'Customer Mobile is required for SMS receipt.';
+    if (!val || !val.trim()) return ''; // Optional
     const cleanDigits = val.replace(/\D/g, '');
     if (cleanDigits.length === 10 && /^[6-9]\d{9}$/.test(cleanDigits)) {
       return '';
@@ -513,8 +511,19 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     setCartItems(updated);
   };
 
+  const handleUpdateUnitPrice = (index, rawVal) => {
+    setPosError('');
+    setCartItems(prev => prev.map((item, i) => {
+      if (i !== index) return item;
+      if (rawVal === '') return { ...item, unitPrice: '' };
+      const num = typeof rawVal === 'number' ? rawVal : parseFloat(rawVal);
+      if (isNaN(num) || num < 0) return item;
+      return { ...item, unitPrice: rawVal };
+    }));
+  };
+
   // Dynamic Product-Wise Billing Totals with Discount Support
-  const subtotal = cartItems.reduce((acc, i) => acc + (i.unitPrice * (parseInt(i.qty, 10) || 0)), 0);
+  const subtotal = cartItems.reduce((acc, i) => acc + ((parseFloat(i.unitPrice) || 0) * (parseInt(i.qty, 10) || 0)), 0);
 
   // Calculate discount
   let calculatedDiscount = 0;
@@ -555,7 +564,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
 
   cartItems.forEach(item => {
     const numQty = parseInt(item.qty, 10) || 0;
-    const rawLine = item.unitPrice * numQty;
+    const rawLine = (parseFloat(item.unitPrice) || 0) * numQty;
     const lineDiscount = rawLine * discountRatio;
     const lineNet = Math.max(0, rawLine - lineDiscount);
     const rate = item.gstRate || 18;
@@ -1108,14 +1117,13 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
                     style={{ marginBottom: 0 }}
                   />
                   <Input
-                    label="Customer Mobile (SMS Receipt) *"
-                    placeholder="e.g. 9437099881 or +91 9437099881"
+                    label="Customer Mobile (SMS Receipt)"
+                    placeholder="e.g. 9437099881 or +91 9437099881 (optional)"
                     value={customerPhone}
                     onChange={handlePhoneChange}
                     onBlur={() => setFieldErrors(prev => ({ ...prev, customerPhone: validateCustomerPhone(customerPhone) }))}
                     error={fieldErrors.customerPhone}
                     maxLength={15}
-                    required
                     style={{ marginBottom: 0 }}
                   />
                 </div>
@@ -1629,12 +1637,45 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
                       }}
                     >
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <strong style={{ fontSize: '13px', color: 'var(--text-primary)', display: 'block', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                        <strong
+                          title={item.name}
+                          style={{ fontSize: '13px', color: 'var(--text-primary)', display: 'block', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}
+                        >
                           {item.name}
                         </strong>
-                        <span style={{ fontSize: '11px', color: 'var(--text-link)', fontWeight: 600 }}>
-                          ₹ {item.unitPrice} each • {item.gstRate || 18}% GST
+                        <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: 600 }}>
+                          {item.gstRate || 18}% GST
                         </span>
+                      </div>
+
+                      {/* Inline Unit Price */}
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
+                        <span style={{ fontSize: '11px', color: 'var(--text-link)', fontWeight: 700 }}>₹</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={item.unitPrice}
+                          onChange={(e) => handleUpdateUnitPrice(index, e.target.value)}
+                          onBlur={() => {
+                            const parsed = parseFloat(item.unitPrice);
+                            handleUpdateUnitPrice(index, isNaN(parsed) || parsed < 0 ? 0 : parsed);
+                          }}
+                          aria-label={`Unit price for ${item.name}`}
+                          title="Edit unit price"
+                          style={{
+                            width: '66px',
+                            height: '28px',
+                            padding: '0 6px',
+                            borderRadius: '6px',
+                            border: '1px solid var(--border-medium)',
+                            backgroundColor: 'var(--bg-surface)',
+                            color: 'var(--text-link)',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            outline: 'none'
+                          }}
+                        />
                       </div>
 
                       {/* Stepper */}
@@ -1701,7 +1742,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
 
                       {/* Item Total */}
                       <strong style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--text-link)', minWidth: '65px', textAlign: 'right' }}>
-                        ₹ {(item.unitPrice * (parseInt(item.qty, 10) || 0)).toLocaleString('en-IN')}
+                        ₹ {((parseFloat(item.unitPrice) || 0) * (parseInt(item.qty, 10) || 0)).toLocaleString('en-IN')}
                       </strong>
 
                       {/* Remove */}

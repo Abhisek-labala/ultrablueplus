@@ -82,11 +82,10 @@ class InvoiceController extends Controller
                 'required',
                 'string',
                 'min:3',
-                'max:120',
-                'regex:/^[a-zA-Z0-9\s\.\,\-\&]+$/'
+                'max:120'
             ],
             'customer_phone' => [
-                'required',
+                'nullable',
                 'string',
                 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/'
             ],
@@ -115,8 +114,6 @@ class InvoiceController extends Controller
         ], [
             'customer_name.required' => 'Customer / Fleet Name is required.',
             'customer_name.min' => 'Customer / Fleet Name must be at least 3 characters.',
-            'customer_name.regex' => 'Customer Name contains invalid characters.',
-            'customer_phone.required' => 'Customer Mobile is required for SMS receipt.',
             'customer_phone.regex' => 'Please enter a valid 10-digit Indian mobile number (e.g. 9853675971 or +91 9853675971).',
             'vehicle_number.regex' => 'Invalid vehicle registration format (e.g. OD05AX4892 or 22BH1234AA).'
         ]);
@@ -233,7 +230,7 @@ class InvoiceController extends Controller
 
             // Auto-detect distributor profile by phone or company if ID not supplied
             if (!$distId) {
-                $cleanPhone = preg_replace('/\D/', '', $validated['customer_phone']);
+                $cleanPhone = preg_replace('/\D/', '', $validated['customer_phone'] ?? '');
                 if (strlen($cleanPhone) >= 10) {
                     $last10 = substr($cleanPhone, -10);
                     $matched = DB::table('distributor_profiles')->where('phone', 'LIKE', "%{$last10}%")->first();
@@ -311,7 +308,7 @@ class InvoiceController extends Controller
                 'location_id' => $locationId,
                 'operator_name' => !empty($validated['operator_name']) ? $validated['operator_name'] : null,
                 'customer_name' => $validated['customer_name'],
-                'customer_phone' => $validated['customer_phone'],
+                'customer_phone' => $validated['customer_phone'] ?? '',
                 'distributor_id' => $distId,
                 'distributor_order_id' => $distOrderId,
                 'vehicle_number' => $validated['vehicle_number'],

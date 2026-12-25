@@ -15,6 +15,7 @@ export const Input = ({
   icon: Icon,
   suffix,
   className = '',
+  style: customStyle,
   ...props
 }) => {
   return (
@@ -50,7 +51,8 @@ export const Input = ({
           style={{
             paddingLeft: Icon ? '36px' : '12px',
             paddingRight: suffix ? '50px' : '12px',
-            ...(error ? { borderColor: '#EF4444', backgroundColor: 'rgba(239, 68, 68, 0.06)', boxShadow: '0 0 0 1px #EF4444' } : {})
+            ...(error ? { borderColor: '#EF4444', backgroundColor: 'rgba(239, 68, 68, 0.06)', boxShadow: '0 0 0 1px #EF4444' } : {}),
+            ...customStyle
           }}
           {...props}
         />

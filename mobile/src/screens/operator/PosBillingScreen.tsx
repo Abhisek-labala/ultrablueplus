@@ -34,6 +34,7 @@ interface CartItem {
   packSize: string;
   qty: number;
   unitPrice: number;
+  unitPriceText?: string;
   gstRate: number;
   isGstInclusive: boolean;
   availableStock: number;
@@ -323,6 +324,21 @@ export const PosBillingScreen = () => {
     setCartItems((prev) => prev.filter((i) => i.sku !== sku));
   };
 
+  const handleUpdateUnitPrice = (sku: string, rawVal: string) => {
+    const cleaned = rawVal.replace(/[^0-9.]/g, '');
+    setCartItems((prev) =>
+      prev.map((item) => {
+        if (item.sku !== sku) return item;
+        if (cleaned === '') {
+          return { ...item, unitPrice: 0, unitPriceText: '' };
+        }
+        const parsed = parseFloat(cleaned);
+        if (isNaN(parsed) || parsed < 0) return item;
+        return { ...item, unitPrice: parsed, unitPriceText: cleaned };
+      })
+    );
+  };
+
   const handleApplyCoupon = (codeToApply?: string) => {
     const code = (codeToApply ?? couponCodeInput).trim().toUpperCase();
     if (!code) {
@@ -425,19 +441,24 @@ export const PosBillingScreen = () => {
       return;
     }
 
-    const cleanDigits = customerPhone.replace(/\D/g, '');
-    const normalized10 =
-      cleanDigits.length === 12 && cleanDigits.startsWith('91')
-        ? cleanDigits.slice(2)
-        : cleanDigits;
+    const trimmedPhone = customerPhone.trim();
+    let finalPhone = '';
+    if (trimmedPhone.length > 0) {
+      const cleanDigits = trimmedPhone.replace(/\D/g, '');
+      const normalized10 =
+        cleanDigits.length === 12 && cleanDigits.startsWith('91')
+          ? cleanDigits.slice(2)
+          : cleanDigits;
 
-    if (!/^[6-9]\d{9}$/.test(normalized10)) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(
-        'Mobile Required',
-        'Please enter a valid 10-digit customer mobile number starting with 6-9.'
-      );
-      return;
+      if (!/^[6-9]\d{9}$/.test(normalized10)) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        Alert.alert(
+          'Invalid Mobile',
+          'Please enter a valid 10-digit customer mobile number starting with 6-9, or leave it blank.'
+        );
+        return;
+      }
+      finalPhone = `+91${normalized10}`;
     }
 
     if (paymentMethod === 'Bank Transfer' && !paymentRef.trim()) {
@@ -460,7 +481,7 @@ export const PosBillingScreen = () => {
 
       const payload = {
         customer_name: customerName.trim() || 'Counter Customer',
-        customer_phone: `+91${normalized10}`,
+        customer_phone: finalPhone,
         vehicle_number: vehicleNo.trim()
           ? vehicleNo.trim().toUpperCase().replace(/\s+/g, '-')
           : 'Direct Counter Sale',
@@ -749,7 +770,30 @@ export const PosBillingScreen = () => {
                 </View>
 
                 <View style={styles.cartBottomRow}>
-                  <Text style={[styles.cartRate, { color: colors.textSecondary }]}>₹{item.unitPrice.toFixed(2)} each</Text>
+                  <View style={styles.cartPriceEditRow}>
+                    <Text style={[styles.cartRatePrefix, { color: colors.textSecondary }]}>₹</Text>
+                    <TextInput
+                      style={[
+                        styles.cartPriceInput,
+                        {
+                          color: colors.text,
+                          backgroundColor: colors.surface,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                      keyboardType="decimal-pad"
+                      value={item.unitPriceText !== undefined ? item.unitPriceText : String(item.unitPrice)}
+                      onChangeText={(val) => handleUpdateUnitPrice(item.sku, val)}
+                      onBlur={() => {
+                        setCartItems((prev) =>
+                          prev.map((c) =>
+                            c.sku === item.sku ? { ...c, unitPriceText: undefined } : c
+                          )
+                        );
+                      }}
+                    />
+                    <Text style={[styles.cartRateSuffix, { color: colors.textSecondary }]}>each</Text>
+                  </View>
 
                   <View style={styles.stepper}>
                     <TouchableOpacity
@@ -934,7 +978,7 @@ export const PosBillingScreen = () => {
             <Text style={styles.countryCode}>+91</Text>
             <TextInput
               style={[styles.phoneInput, { color: colors.text }]}
-              placeholder="Customer Mobile *"
+              placeholder="Customer Mobile (Optional)"
               placeholderTextColor={colors.textMuted}
               value={customerPhone}
               onChangeText={setCustomerPhone}
@@ -1104,7 +1148,8 @@ export const PosBillingScreen = () => {
               <View style={styles.previewRow}>
                 <Text style={[styles.previewLabel, { color: colors.textSecondary }]}>Customer</Text>
                 <Text style={[styles.previewVal, { color: colors.text }]}>
-                  {generatedInvoice?.customerName} ({generatedInvoice?.customerPhone})
+                  {generatedInvoice?.customerName}
+                  {generatedInvoice?.customerPhone ? ` (${generatedInvoice.customerPhone})` : ''}
                 </Text>
               </View>
               {!!generatedInvoice?.vehicleNumber && (
@@ -1437,6 +1482,29 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
     minWidth: 64,
+  },
+  cartPriceEditRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  cartRatePrefix: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  cartPriceInput: {
+    minWidth: 64,
+    height: 28,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderRadius: 6,
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  cartRateSuffix: {
+    fontSize: 11,
   },
   stepper: {
     flexDirection: 'row',
