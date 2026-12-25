@@ -25,7 +25,7 @@ import {
   Eye,
   EyeOff
 } from 'lucide-react';
-import { AuthAPI, GstAPI } from '../services/api';
+import { AuthAPI, GstAPI, InventoryAPI } from '../services/api';
 import { ROLES, ROLE_LABELS } from '../config/roles';
 import { toast } from '../context/ToastContext';
 
@@ -109,6 +109,25 @@ export const LoginPage = ({ onLoginSuccess, onBackToWebsite, initialRole = ROLES
       setSelectedRole(initialRole);
     }
   }, [initialRole]);
+
+  // Admin-added depots for Sales Operator registration dropdown
+  const [depotLocations, setDepotLocations] = useState([]);
+  const [loadingDepots, setLoadingDepots] = useState(false);
+
+  React.useEffect(() => {
+    if (authMode === 'register' && selectedRole === ROLES.OPERATOR && depotLocations.length === 0) {
+      setLoadingDepots(true);
+      InventoryAPI.getLocations()
+        .then(locs => {
+          const active = Array.isArray(locs)
+            ? locs.filter(l => l.is_active !== false && l.is_active !== 0)
+            : [];
+          setDepotLocations(active);
+        })
+        .catch(() => setDepotLocations([]))
+        .finally(() => setLoadingDepots(false));
+    }
+  }, [authMode, selectedRole, depotLocations.length]);
 
   // Login Form State
   const [email, setEmail] = useState('');
@@ -937,25 +956,59 @@ export const LoginPage = ({ onLoginSuccess, onBackToWebsite, initialRole = ROLES
                     )}
                   </div>
                   <div style={{ position: 'relative' }}>
-                    <input
-                      type="text"
-                      required
-                      value={regForm.companyName}
-                      onChange={e => setRegForm({ ...regForm, companyName: e.target.value })}
-                      placeholder={selectedRole === 'distributor' ? 'e.g. Shree Ganesh Fleet Logistics' : selectedRole === 'vendor' ? 'e.g. Maa Tarini Auto Spares' : 'Bhadrak Depot Dispenser #01'}
-                      style={{
-                        width: '100%',
-                        padding: '9px 10px 9px 30px',
-                        borderRadius: '8px',
-                        border: `1px solid ${borderColor}`,
-                        backgroundColor: isDark ? 'rgba(2, 7, 18, 0.6)' : '#FFFFFF',
-                        color: textHeading,
-                        fontSize: '12px',
-                        outline: 'none',
-                        boxSizing: 'border-box'
-                      }}
-                    />
-                    <Building2 size={13} color={textMuted} style={{ position: 'absolute', left: '9px', top: '10px' }} />
+                    {selectedRole === ROLES.OPERATOR ? (
+                      <select
+                        required
+                        value={depotLocations.some(l => l.name === regForm.companyName) ? regForm.companyName : ''}
+                        onChange={e => setRegForm({ ...regForm, companyName: e.target.value })}
+                        disabled={loadingDepots}
+                        style={{
+                          width: '100%',
+                          padding: '9px 10px 9px 30px',
+                          borderRadius: '8px',
+                          border: `1px solid ${borderColor}`,
+                          backgroundColor: isDark ? 'rgba(2, 7, 18, 0.9)' : '#FFFFFF',
+                          color: regForm.companyName ? textHeading : textMuted,
+                          fontSize: '12px',
+                          outline: 'none',
+                          boxSizing: 'border-box',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <option value="">
+                          {loadingDepots
+                            ? 'Loading depots...'
+                            : depotLocations.length === 0
+                              ? 'No active depots available'
+                              : '-- Select Assigned Depot --'}
+                        </option>
+                        {depotLocations.map(loc => (
+                          <option key={loc.id || loc.name} value={loc.name} style={{ backgroundColor: isDark ? '#06142F' : '#FFFFFF', color: textHeading }}>
+                            {loc.name}{loc.city || loc.state ? ` (${loc.city || loc.state})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        required
+                        value={regForm.companyName}
+                        onChange={e => setRegForm({ ...regForm, companyName: e.target.value })}
+                        placeholder={selectedRole === 'distributor' ? 'e.g. Shree Ganesh Fleet Logistics' : 'e.g. Maa Tarini Auto Spares'}
+                        style={{
+                          width: '100%',
+                          padding: '9px 10px 9px 30px',
+                          borderRadius: '8px',
+                          border: `1px solid ${borderColor}`,
+                          backgroundColor: isDark ? 'rgba(2, 7, 18, 0.6)' : '#FFFFFF',
+                          color: textHeading,
+                          fontSize: '12px',
+                          outline: 'none',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    )}
+                    <Building2 size={13} color={textMuted} style={{ position: 'absolute', left: '9px', top: '10px', pointerEvents: 'none' }} />
                   </div>
                 </div>
               </div>
