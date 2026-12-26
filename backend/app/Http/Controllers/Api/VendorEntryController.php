@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CompanySetting;
 use App\Models\User;
 use App\Services\JwtService;
 use Illuminate\Http\Request;
@@ -110,7 +111,7 @@ class VendorEntryController extends Controller
 
             $gstRate = ($productInfo && isset($productInfo->gst_rate))
                 ? floatval($productInfo->gst_rate)
-                : floatval(config('company.default_gst_rate', 18.00));
+                : floatval(CompanySetting::getValue('default_gst_rate', 18.00));
             $isInclusive = ($productInfo && isset($productInfo->is_gst_inclusive))
                 ? (bool) $productInfo->is_gst_inclusive
                 : true;

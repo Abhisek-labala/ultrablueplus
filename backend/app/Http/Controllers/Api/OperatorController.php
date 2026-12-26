@@ -89,6 +89,59 @@ class OperatorController extends Controller
     }
 
     /**
+     * Update Sales Operator Details
+     */
+    public function update(Request $request, $id)
+    {
+        $user = User::where('id', $id)->where('role', 'operator')->first();
+
+        if (!$user) {
+            return response()->json(['success' => false, 'message' => 'Operator not found.'], 404);
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|min:2|max:100',
+            'email' => 'required|email|max:150|unique:users,email,' . $user->id,
+            'phone' => 'required|string|min:10|max:20',
+            'assignedDepot' => 'nullable|string|max:200',
+            'assigned_depot' => 'nullable|string|max:200',
+            'password' => 'nullable|string|min:4',
+            'status' => 'nullable|string|in:ACTIVE,SUSPENDED'
+        ]);
+
+        $assignedDepot = $request->input('assignedDepot') ?? $request->input('assigned_depot');
+
+        $user->name = trim($validated['name']);
+        $user->email = strtolower(trim($validated['email']));
+        $user->phone = trim($validated['phone']);
+
+        if ($assignedDepot !== null) {
+            $user->organization = $assignedDepot;
+        }
+        if (!empty($validated['status'])) {
+            $user->status = $validated['status'];
+        }
+        if (!empty($validated['password'])) {
+            $user->password = Hash::make($validated['password']);
+        }
+
+        $user->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => "Sales Operator account updated successfully for {$user->name}.",
+            'data' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'assignedDepot' => $user->organization,
+                'status' => $user->status
+            ]
+        ]);
+    }
+
+    /**
      * Update Operator Status (ACTIVE / SUSPENDED)
      */
     public function updateStatus(Request $request, $id)

@@ -764,6 +764,19 @@ export const OperatorAPI = {
     return json;
   },
 
+  update: async (id, opData) => {
+    const res = await fetch(`${API_BASE_URL}/operators/${id}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(opData)
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      throw new Error(json.message || 'Failed to update operator account.');
+    }
+    return json;
+  },
+
   updateStatus: async (id, status) => {
     const res = await fetch(`${API_BASE_URL}/operators/${id}/status`, {
       method: 'PATCH',
@@ -820,6 +833,34 @@ export const ReportAPI = {
     } catch {
       return null;
     }
+  }
+};
+
+// ----------------------------------------------------
+// 7. COMPANY, GST, CIN & INVOICE SETTINGS API
+// ----------------------------------------------------
+export const SettingsAPI = {
+  getCompany: async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/settings/company`, { headers });
+      const json = await res.json();
+      return json.data || null;
+    } catch {
+      return null;
+    }
+  },
+
+  updateCompany: async (payload) => {
+    const res = await fetch(`${API_BASE_URL}/settings/company`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(payload)
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      throw new Error(json.message || 'Failed to update company settings.');
+    }
+    return json;
   }
 };
 

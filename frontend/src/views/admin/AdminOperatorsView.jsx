@@ -58,6 +58,7 @@ export const AdminOperatorsView = ({
   exportToCSV
 }) => {
   const [isAddOperatorModalOpen, setIsAddOperatorModalOpen] = useState(false);
+  const [isEditOperatorModalOpen, setIsEditOperatorModalOpen] = useState(false);
   const [isResetPinModalOpen, setIsResetPinModalOpen] = useState(false);
   const [isReassignDepotModalOpen, setIsReassignDepotModalOpen] = useState(false);
   const [isManageDepotsModalOpen, setIsManageDepotsModalOpen] = useState(false);
@@ -94,8 +95,21 @@ export const AdminOperatorsView = ({
   });
 
   const [operatorErrors, setOperatorErrors] = useState({});
+  const [editOperatorErrors, setEditOperatorErrors] = useState({});
 
   const [newOperatorForm, setNewOperatorForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    assignedDepot: '',
+    customDepotName: '',
+    customDepotCity: '',
+    customDepotState: '',
+    password: ''
+  });
+
+  const [editingOperator, setEditingOperator] = useState({
+    id: '',
     name: '',
     email: '',
     phone: '',
@@ -391,6 +405,96 @@ export const AdminOperatorsView = ({
     }
   };
 
+  const handleOpenEditOperator = (op) => {
+    const cleanPhone = String(op.phone || '').replace(/\D/g, '').slice(-10);
+    const matchedLoc = activeLocations.find(l => l.name === op.assignedDepot);
+    setEditingOperator({
+      id: op.id,
+      name: op.name || '',
+      email: op.email || '',
+      phone: cleanPhone,
+      assignedDepot: matchedLoc ? matchedLoc.name : (op.assignedDepot || ''),
+      customDepotName: '',
+      customDepotCity: '',
+      customDepotState: '',
+      password: ''
+    });
+    setEditOperatorErrors({});
+    setIsEditOperatorModalOpen(true);
+  };
+
+  const handleSaveOperatorEditSubmit = async (e) => {
+    e.preventDefault();
+    const errors = {};
+    const finalDepot = editingOperator.assignedDepot === 'Other'
+      ? editingOperator.customDepotName.trim()
+      : editingOperator.assignedDepot.trim();
+
+    const errName = validateName(editingOperator.name);
+    if (errName) errors.name = errName;
+
+    const errEmail = validateEmail(editingOperator.email);
+    if (errEmail) errors.email = errEmail;
+
+    const errPhone = validatePhone(editingOperator.phone);
+    if (errPhone) errors.phone = errPhone;
+
+    if (!finalDepot) {
+      errors.assignedDepot = 'Please select or specify an assigned Depot.';
+    }
+
+    if (editingOperator.password && editingOperator.password.trim()) {
+      const errPin = validatePin(editingOperator.password);
+      if (errPin) errors.password = errPin;
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setEditOperatorErrors(errors);
+      const firstMsg = Object.values(errors)[0];
+      if (onShowToast) onShowToast(firstMsg);
+      return;
+    }
+    setEditOperatorErrors({});
+
+    try {
+      if (editingOperator.assignedDepot === 'Other' && editingOperator.customDepotName.trim()) {
+        try {
+          const customState = editingOperator.customDepotState === 'Other' ? 'Odisha' : (editingOperator.customDepotState || 'Odisha');
+          const customCity = editingOperator.customDepotCity || 'Hub';
+          await InventoryAPI.createLocation({
+            name: editingOperator.customDepotName.trim(),
+            city: customCity,
+            state: customState
+          });
+          await loadDatabaseLocations();
+        } catch {
+          // ignore duplicate
+        }
+      }
+
+      const payload = {
+        name: editingOperator.name.trim(),
+        email: editingOperator.email.trim().toLowerCase(),
+        phone: editingOperator.phone.trim().replace(/\D/g, ''),
+        assignedDepot: finalDepot,
+        assigned_depot: finalDepot
+      };
+
+      if (editingOperator.password && editingOperator.password.trim()) {
+        payload.password = editingOperator.password.trim();
+      }
+
+      await OperatorAPI.update(editingOperator.id, payload);
+
+      if (onShowToast) onShowToast(`Sales Operator "${editingOperator.name.trim()}" updated successfully!`);
+      setIsEditOperatorModalOpen(false);
+      setEditOperatorErrors({});
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      if (onShowToast) onShowToast(err.message || 'Error updating operator.');
+    }
+  };
+
   const handleToggleOperatorStatus = async (op) => {
     const nextStatus = op.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
     try {
@@ -518,6 +622,15 @@ export const AdminOperatorsView = ({
             accessor: 'id',
             render: (val, row) => (
               <div style={{ display: 'flex', gap: '6px' }}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={Edit2}
+                  onClick={() => handleOpenEditOperator(row)}
+                  title="Edit Sales Operator"
+                >
+                  Edit
+                </Button>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -680,6 +793,152 @@ export const AdminOperatorsView = ({
               setOperatorErrors({});
             }}>Cancel</Button>
             <Button type="submit" variant="gold" icon={CheckCircle2}>Create Operator Account</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* EDIT OPERATOR MODAL */}
+      <Modal
+        isOpen={isEditOperatorModalOpen}
+        onClose={() => {
+          setIsEditOperatorModalOpen(false);
+          setEditOperatorErrors({});
+        }}
+        title={`Edit Sales Operator: ${editingOperator.name || 'Operator'}`}
+      >
+        <form noValidate onSubmit={handleSaveOperatorEditSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Operator Full Name *</label>
+            <Input
+              value={editingOperator.name}
+              onChange={e => {
+                setEditingOperator({ ...editingOperator, name: e.target.value });
+                if (editOperatorErrors.name) setEditOperatorErrors(prev => ({ ...prev, name: null }));
+              }}
+              onBlur={() => setEditOperatorErrors(prev => ({ ...prev, name: validateName(editingOperator.name) }))}
+              placeholder="e.g. Ramesh Nayak"
+              error={editOperatorErrors.name}
+            />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Email (Login ID) *</label>
+              <Input
+                type="email"
+                value={editingOperator.email}
+                onChange={e => {
+                  setEditingOperator({ ...editingOperator, email: e.target.value });
+                  if (editOperatorErrors.email) setEditOperatorErrors(prev => ({ ...prev, email: null }));
+                }}
+                onBlur={() => setEditOperatorErrors(prev => ({ ...prev, email: validateEmail(editingOperator.email) }))}
+                placeholder="operator@ultrablueplus.com"
+                error={editOperatorErrors.email}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Mobile Number *</label>
+              <Input
+                value={editingOperator.phone}
+                maxLength={10}
+                onChange={e => {
+                  const val = e.target.value.replace(/\D/g, '').slice(0, 10);
+                  setEditingOperator({ ...editingOperator, phone: val });
+                  if (editOperatorErrors.phone) setEditOperatorErrors(prev => ({ ...prev, phone: null }));
+                }}
+                onBlur={() => setEditOperatorErrors(prev => ({ ...prev, phone: validatePhone(editingOperator.phone) }))}
+                placeholder="10-digit mobile number"
+                error={editOperatorErrors.phone}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Assigned Depot / Dispenser Station *</label>
+            <Select
+              value={editingOperator.assignedDepot}
+              onChange={e => {
+                setEditingOperator({ ...editingOperator, assignedDepot: e.target.value });
+                if (editOperatorErrors.assignedDepot) setEditOperatorErrors(prev => ({ ...prev, assignedDepot: null }));
+              }}
+              options={
+                editingOperator.assignedDepot &&
+                editingOperator.assignedDepot !== 'Other' &&
+                !activeLocations.some(l => l.name === editingOperator.assignedDepot)
+                  ? [
+                      ...depotOptions.slice(0, -1),
+                      { value: editingOperator.assignedDepot, label: editingOperator.assignedDepot },
+                      depotOptions[depotOptions.length - 1]
+                    ]
+                  : depotOptions
+              }
+              error={editOperatorErrors.assignedDepot}
+            />
+          </div>
+
+          {editingOperator.assignedDepot === 'Other' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', backgroundColor: 'var(--bg-app)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-medium)' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>New Depot / Station Name *</label>
+                <Input
+                  value={editingOperator.customDepotName}
+                  onChange={e => setEditingOperator({ ...editingOperator, customDepotName: e.target.value })}
+                  placeholder="e.g. Sambalpur Highway Dispenser Hub"
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>State*</label>
+                  <Select
+                    value={editingOperator.customDepotState}
+                    onChange={e => {
+                      const st = e.target.value;
+                      const firstCity = (databaseTerritories[st] || [])[0];
+                      const defaultCity = typeof firstCity === 'string' ? firstCity : (firstCity?.city || '');
+                      setEditingOperator({ ...editingOperator, customDepotState: st, customDepotCity: defaultCity });
+                    }}
+                    options={stateOptions}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>City / Hub*</label>
+                  <Select
+                    value={editingOperator.customDepotCity}
+                    onChange={e => setEditingOperator({ ...editingOperator, customDepotCity: e.target.value })}
+                    options={getCityOptions(editingOperator.customDepotState, editingOperator.customDepotCity)}
+                    disabled={!editingOperator.customDepotState || editingOperator.customDepotState === 'Other'}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>New Terminal PIN / Password (optional)</label>
+            <Input
+              type="password"
+              value={editingOperator.password}
+              onChange={e => {
+                setEditingOperator({ ...editingOperator, password: e.target.value });
+                if (editOperatorErrors.password) setEditOperatorErrors(prev => ({ ...prev, password: null }));
+              }}
+              onBlur={() => {
+                if (editingOperator.password && editingOperator.password.trim()) {
+                  setEditOperatorErrors(prev => ({ ...prev, password: validatePin(editingOperator.password) }));
+                }
+              }}
+              placeholder="Leave blank to keep current PIN"
+              error={editOperatorErrors.password}
+            />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
+            <Button type="button" variant="secondary" onClick={() => {
+              setIsEditOperatorModalOpen(false);
+              setEditOperatorErrors({});
+            }}>Cancel</Button>
+            <Button type="submit" variant="gold" icon={CheckCircle2}>Save Changes</Button>
           </div>
         </form>
       </Modal>

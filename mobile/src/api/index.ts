@@ -365,3 +365,13 @@ export const VendorEntryAPI = {
     return res.data;
   },
 };
+
+// ----------------------------------------------------
+// 8. COMPANY, GST, CIN & INVOICE SETTINGS API
+// ----------------------------------------------------
+export const SettingsAPI = {
+  getCompany: async () => {
+    const res = await apiClient.get('/settings/company');
+    return res.data?.data || null;
+  },
+};

@@ -424,12 +424,12 @@ a:hover {
 }
 
 /* ==========================================================================
-   PRINT MEDIA STYLES (Single Page A4 Tax Invoice)
+   PRINT MEDIA STYLES (Multi-Page A4 Tax Invoice)
    ========================================================================== */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 10mm;
+    margin: 6mm 7mm 10mm 7mm;
   }
 
   html, body {
@@ -458,19 +458,106 @@ a:hover {
   }
 
   .printable-invoice-container {
-    position: fixed !important;
+    position: absolute !important;
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
-    padding: 16px 20px !important;
-    border: 1.5px solid #0056D2 !important;
-    border-radius: 6px !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
     background: #FFFFFF !important;
+  }
+
+  .invoice-print-thead {
+    display: table-header-group !important;
+  }
+
+  .invoice-print-tfoot {
+    display: table-footer-group !important;
+  }
+
+  .invoice-print-footer-spacer {
+    height: 28px !important;
+  }
+
+  .invoice-page-ref-strip {
+    display: flex !important;
+    padding: 3px 8px !important;
+    margin-bottom: 6px !important;
+    font-size: 9.5px !important;
+  }
+
+  .invoice-header-row {
+    padding-bottom: 8px !important;
+    margin-bottom: 8px !important;
+  }
+
+  .invoice-info-grid {
+    gap: 10px !important;
+    margin-top: 2px !important;
+    margin-bottom: 10px !important;
+  }
+
+  .invoice-info-grid > div {
+    padding: 8px 10px !important;
+  }
+
+  .invoice-items-table-wrap {
+    margin-bottom: 10px !important;
+  }
+
+  .invoice-items-table th,
+  .invoice-items-table td {
+    padding: 6px 8px !important;
+  }
+
+  .invoice-summary-grid {
+    padding-top: 8px !important;
+  }
+
+  .invoice-footer-row {
+    margin-top: 10px !important;
+    padding-top: 8px !important;
+  }
+
+  .invoice-promo-banner {
+    margin-top: 8px !important;
+    padding-top: 6px !important;
+  }
+
+  .invoice-promo-banner img {
+    max-height: 88px !important;
+  }
+
+  .invoice-items-table thead {
+    display: table-header-group !important;
+  }
+
+  .invoice-items-table tr,
+  .invoice-summary-block,
+  .invoice-footer-row,
+  .invoice-promo-banner {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
+  }
+
+  .invoice-print-page-footer {
+    display: flex !important;
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    background-color: #FFFFFF !important;
+    border-top: 1.5px solid #0056D2 !important;
+    padding: 6px 2px 2px 2px !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    font-size: 9px !important;
+    color: #475569 !important;
+    z-index: 9999 !important;
   }
 
   /* Suppress browser default chrome */

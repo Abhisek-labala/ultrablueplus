@@ -250,103 +250,293 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
     }, 4000);
   };
 
-  // High-Resolution Direct PDF Download (Pixel-Perfect A4 Desktop Layout matching Print Preview)
+  // High-Resolution Direct PDF Download (Pixel-Perfect A4 Desktop Layout, Multi-Page Aware)
   const handleDownloadPdf = async () => {
     const original = invoicePrintRef.current;
     if (!original) return;
 
     setIsGeneratingPdf(true);
     try {
-      // Create a dedicated off-screen container with fixed standard A4 desktop width (794px)
-      // and explicit non-wrapping layout to match the official print slip
-      const printClone = original.cloneNode(true);
+      const A4_WIDTH_PX = 794;
+      const MARGIN_X = 8;
+      const MARGIN_Y = 8;
+      const PDF_PRINT_WIDTH = 210 - (MARGIN_X * 2); // 194mm
+      const MAX_PAGE_HEIGHT_MM = 297 - (MARGIN_Y * 2); // 281mm
+      const MAX_PAGE_HEIGHT_PX = Math.floor(A4_WIDTH_PX * (MAX_PAGE_HEIGHT_MM / PDF_PRINT_WIDTH)); // ~1150px
 
-      const wrapper = document.createElement('div');
-      wrapper.style.position = 'fixed';
-      wrapper.style.left = '-9999px';
-      wrapper.style.top = '0';
-      wrapper.style.width = '794px';
-      wrapper.style.backgroundColor = '#FFFFFF';
-      wrapper.style.zIndex = '-9999';
-      wrapper.style.opacity = '0';
-      wrapper.style.pointerEvents = 'none';
+      const applyCloneDesktopStyles = (node, { showRefStrip = false } = {}) => {
+        node.style.width = `${A4_WIDTH_PX}px`;
+        node.style.maxWidth = `${A4_WIDTH_PX}px`;
+        node.style.minWidth = `${A4_WIDTH_PX}px`;
+        node.style.boxSizing = 'border-box';
+        node.style.padding = '14px 18px';
+        node.style.margin = '0';
+        node.style.border = '1.5px solid #0056D2';
+        node.style.borderRadius = '8px';
+        node.style.boxShadow = 'none';
+        node.style.backgroundColor = '#FFFFFF';
+        node.style.fontSize = '10.5px';
+        node.style.lineHeight = '1.35';
 
-      // Force desktop styling on the clone regardless of mobile screen
-      printClone.style.width = '794px';
-      printClone.style.maxWidth = '794px';
-      printClone.style.minWidth = '794px';
-      printClone.style.boxSizing = 'border-box';
-      printClone.style.padding = '22px 26px';
-      printClone.style.margin = '0';
-      printClone.style.border = '1.5px solid #0056D2';
-      printClone.style.borderRadius = '8px';
-      printClone.style.boxShadow = 'none';
-      printClone.style.backgroundColor = '#FFFFFF';
+        const headerRow = node.querySelector('.invoice-header-row');
+        if (headerRow) {
+          headerRow.style.display = 'flex';
+          headerRow.style.flexWrap = 'nowrap';
+          headerRow.style.justifyContent = 'space-between';
+          headerRow.style.paddingBottom = '8px';
+          headerRow.style.marginBottom = '8px';
+        }
+        const refStrip = node.querySelector('.invoice-page-ref-strip');
+        if (refStrip) {
+          refStrip.style.display = showRefStrip ? 'flex' : 'none';
+          refStrip.style.padding = '3px 8px';
+          refStrip.style.marginBottom = '6px';
+          refStrip.style.fontSize = '9.5px';
+        }
+        const infoGrid = node.querySelector('.invoice-info-grid');
+        if (infoGrid) {
+          infoGrid.style.display = 'grid';
+          infoGrid.style.gridTemplateColumns = '1fr 1fr';
+          infoGrid.style.gap = '10px';
+          infoGrid.style.marginTop = '2px';
+          infoGrid.style.marginBottom = '10px';
+          Array.from(infoGrid.children).forEach((card) => {
+            card.style.padding = '8px 10px';
+          });
+        }
+        const itemsWrap = node.querySelector('.invoice-items-table-wrap');
+        if (itemsWrap) {
+          itemsWrap.style.marginBottom = '10px';
+        }
+        node.querySelectorAll('.invoice-items-table th, .invoice-items-table td').forEach((cell) => {
+          cell.style.padding = '6px 8px';
+        });
+        const summaryGrid = node.querySelector('.invoice-summary-grid');
+        if (summaryGrid) {
+          summaryGrid.style.display = 'grid';
+          summaryGrid.style.gridTemplateColumns = '1fr 1fr';
+          summaryGrid.style.gap = '12px';
+          summaryGrid.style.paddingTop = '8px';
+        }
+        const footerRow = node.querySelector('.invoice-footer-row');
+        if (footerRow) {
+          footerRow.style.display = 'flex';
+          footerRow.style.flexWrap = 'nowrap';
+          footerRow.style.justifyContent = 'space-between';
+          footerRow.style.marginTop = '10px';
+          footerRow.style.paddingTop = '8px';
+        }
+        const promoBanner = node.querySelector('.invoice-promo-banner');
+        if (promoBanner) {
+          promoBanner.style.marginTop = '8px';
+          promoBanner.style.paddingTop = '6px';
+          const img = promoBanner.querySelector('img');
+          if (img) {
+            img.style.maxHeight = '88px';
+          }
+        }
+        // Hide print-only spacer in PDF clone (we render explicit footer per PDF page)
+        const tfootSpacer = node.querySelector('.invoice-print-tfoot');
+        if (tfootSpacer) {
+          tfootSpacer.style.display = 'none';
+        }
+      };
 
-      // Ensure internal flex/grid elements maintain their 2-column desktop layouts
-      const headerRow = printClone.querySelector('.invoice-header-row');
-      if (headerRow) {
-        headerRow.style.display = 'flex';
-        headerRow.style.flexWrap = 'nowrap';
-        headerRow.style.justifyContent = 'space-between';
+      const renderNodeToCanvas = async (node) => {
+        const wrapper = document.createElement('div');
+        wrapper.style.position = 'fixed';
+        wrapper.style.left = '-9999px';
+        wrapper.style.top = '0';
+        wrapper.style.width = `${A4_WIDTH_PX}px`;
+        wrapper.style.backgroundColor = '#FFFFFF';
+        wrapper.style.zIndex = '-9999';
+        wrapper.style.opacity = '0';
+        wrapper.style.pointerEvents = 'none';
+        wrapper.appendChild(node);
+        document.body.appendChild(wrapper);
+        await new Promise(r => setTimeout(r, 100));
+        const canvas = await html2canvas(node, {
+          scale: 2.2,
+          useCORS: true,
+          logging: false,
+          backgroundColor: '#FFFFFF',
+          width: A4_WIDTH_PX,
+          windowWidth: 1200
+        });
+        document.body.removeChild(wrapper);
+        return canvas;
+      };
+
+      const buildPdfFooterEl = (pageNum, totalPages, isContinued) => {
+        const el = document.createElement('div');
+        el.style.marginTop = '14px';
+        el.style.paddingTop = '8px';
+        el.style.borderTop = '1.5px solid #0056D2';
+        el.style.display = 'flex';
+        el.style.justifyContent = 'space-between';
+        el.style.alignItems = 'center';
+        el.style.fontSize = '9.5px';
+        el.style.color = '#475569';
+        el.innerHTML = `
+          <span><strong>${companyData.name}</strong> • GSTIN: ${companyData.gstin} • ISO 22241 &amp; BIS Certified</span>
+          <span>${isContinued ? 'Continued on next page...' : 'Subject to Odisha Jurisdiction • E. &amp; O.E.'}</span>
+          <strong style="color:#0056D2;">Page ${pageNum} of ${totalPages}</strong>
+        `;
+        return el;
+      };
+
+      // First measure full height on an off-screen clone
+      const measureClone = original.cloneNode(true);
+      applyCloneDesktopStyles(measureClone, { showRefStrip: false });
+      const fixedFooterMeasure = measureClone.querySelector('.invoice-print-page-footer');
+      if (fixedFooterMeasure) fixedFooterMeasure.style.display = 'none';
+
+      const measureWrapper = document.createElement('div');
+      measureWrapper.style.position = 'fixed';
+      measureWrapper.style.left = '-9999px';
+      measureWrapper.style.top = '0';
+      measureWrapper.style.width = `${A4_WIDTH_PX}px`;
+      measureWrapper.style.visibility = 'hidden';
+      measureWrapper.appendChild(measureClone);
+      document.body.appendChild(measureWrapper);
+      await new Promise(r => setTimeout(r, 60));
+
+      const totalHeightPx = measureClone.scrollHeight;
+      const itemRows = Array.from(measureClone.querySelectorAll('.invoice-items-table tbody tr'));
+      const rowHeights = itemRows.map(r => r.getBoundingClientRect().height || 36);
+      const theadHeight = measureClone.querySelector('.invoice-print-thead')?.getBoundingClientRect().height || 140;
+      const infoGridHeight = measureClone.querySelector('.invoice-info-grid')?.getBoundingClientRect().height || 110;
+      const tableHeaderHeight = measureClone.querySelector('.invoice-items-table thead')?.getBoundingClientRect().height || 28;
+      const summaryHeight = measureClone.querySelector('.invoice-summary-block')?.getBoundingClientRect().height || 175;
+      const footerRowHeight = measureClone.querySelector('.invoice-footer-row')?.getBoundingClientRect().height || 75;
+      const promoBannerHeight = measureClone.querySelector('.invoice-promo-banner')?.getBoundingClientRect().height || 0;
+      document.body.removeChild(measureWrapper);
+
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+      // Single-page fast path (leave ~34px for the bottom PDF footer)
+      if (totalHeightPx <= MAX_PAGE_HEIGHT_PX - 34 || itemRows.length === 0) {
+        const singleClone = original.cloneNode(true);
+        applyCloneDesktopStyles(singleClone, { showRefStrip: false });
+        singleClone.style.minHeight = `${MAX_PAGE_HEIGHT_PX}px`;
+        singleClone.style.display = 'flex';
+        singleClone.style.flexDirection = 'column';
+        singleClone.style.justifyContent = 'space-between';
+        const fixedFooter = singleClone.querySelector('.invoice-print-page-footer');
+        if (fixedFooter) fixedFooter.style.display = 'none';
+        singleClone.appendChild(buildPdfFooterEl(1, 1, false));
+
+        const canvas = await renderNodeToCanvas(singleClone);
+        const imgData = canvas.toDataURL('image/png');
+        const pdfPrintHeight = (canvas.height * PDF_PRINT_WIDTH) / canvas.width;
+        pdf.addImage(imgData, 'PNG', MARGIN_X, MARGIN_Y, PDF_PRINT_WIDTH, Math.min(pdfPrintHeight, MAX_PAGE_HEIGHT_MM));
+        pdf.save(`Tax_Invoice_${invNo || 'UltraBlue'}.pdf`);
+        return;
       }
 
-      const infoGrid = printClone.querySelector('.invoice-info-grid');
-      if (infoGrid) {
-        infoGrid.style.display = 'grid';
-        infoGrid.style.gridTemplateColumns = '1fr 1fr';
-        infoGrid.style.gap = '14px';
+      // Multi-page pagination by item rows so no row or summary block ever splits
+      const pageFooterReserve = 36;
+      const paddingReserve = 36;
+      const summaryOnlyHeight = summaryHeight + 14;
+      const signAndPromoHeight = footerRowHeight + promoBannerHeight + 24;
+      const pages = []; // array of { startIdx, endIdx, isFirst, showSummary, showSignAndPromo }
+
+      let idx = 0;
+      let isFirst = true;
+      while (idx < itemRows.length) {
+        const fixedTop = theadHeight + (isFirst ? infoGridHeight + 12 : 18) + tableHeaderHeight;
+        const availableForRowsAndTail = MAX_PAGE_HEIGHT_PX - paddingReserve - pageFooterReserve - fixedTop;
+        let used = 0;
+        const startIdx = idx;
+
+        while (idx < itemRows.length) {
+          const nextH = rowHeights[idx];
+          if (used + nextH > availableForRowsAndTail && idx > startIdx) {
+            break;
+          }
+          used += nextH;
+          idx++;
+        }
+
+        const allItemsPlaced = idx >= itemRows.length;
+        const fitsSummaryHere = allItemsPlaced && (used + summaryOnlyHeight <= availableForRowsAndTail);
+        const fitsSignAndPromoHere = fitsSummaryHere && (used + summaryOnlyHeight + signAndPromoHeight <= availableForRowsAndTail);
+
+        pages.push({
+          startIdx,
+          endIdx: idx,
+          isFirst,
+          showSummary: fitsSummaryHere,
+          showSignAndPromo: fitsSignAndPromoHere
+        });
+        isFirst = false;
+
+        if (allItemsPlaced && !fitsSignAndPromoHere) {
+          // Add a dedicated final page for whatever tail blocks didn't fit
+          pages.push({
+            startIdx: itemRows.length,
+            endIdx: itemRows.length,
+            isFirst: false,
+            showSummary: !fitsSummaryHere,
+            showSignAndPromo: true
+          });
+        }
       }
 
-      const summaryGrid = printClone.querySelector('.invoice-summary-grid');
-      if (summaryGrid) {
-        summaryGrid.style.display = 'grid';
-        summaryGrid.style.gridTemplateColumns = '1fr 1fr';
-        summaryGrid.style.gap = '16px';
+      const totalPages = pages.length;
+      for (let p = 0; p < totalPages; p++) {
+        const spec = pages[p];
+        const pageClone = original.cloneNode(true);
+        applyCloneDesktopStyles(pageClone, { showRefStrip: !spec.isFirst });
+        pageClone.style.minHeight = `${MAX_PAGE_HEIGHT_PX}px`;
+        pageClone.style.display = 'flex';
+        pageClone.style.flexDirection = 'column';
+        pageClone.style.justifyContent = 'space-between';
+
+        const fixedFooter = pageClone.querySelector('.invoice-print-page-footer');
+        if (fixedFooter) fixedFooter.style.display = 'none';
+
+        if (!spec.isFirst) {
+          const infoGrid = pageClone.querySelector('.invoice-info-grid');
+          if (infoGrid) infoGrid.style.display = 'none';
+        }
+
+        const cloneRows = Array.from(pageClone.querySelectorAll('.invoice-items-table tbody tr'));
+        cloneRows.forEach((row, rIdx) => {
+          if (rIdx < spec.startIdx || rIdx >= spec.endIdx) {
+            row.remove();
+          }
+        });
+
+        if (spec.startIdx >= spec.endIdx) {
+          const tableWrap = pageClone.querySelector('.invoice-items-table-wrap');
+          if (tableWrap) tableWrap.style.display = 'none';
+        }
+
+        if (!spec.showSummary) {
+          const summaryBlock = pageClone.querySelector('.invoice-summary-block');
+          if (summaryBlock) summaryBlock.style.display = 'none';
+        }
+        if (!spec.showSignAndPromo) {
+          const footerRow = pageClone.querySelector('.invoice-footer-row');
+          if (footerRow) footerRow.style.display = 'none';
+          const promoBanner = pageClone.querySelector('.invoice-promo-banner');
+          if (promoBanner) promoBanner.style.display = 'none';
+        }
+
+        pageClone.appendChild(buildPdfFooterEl(p + 1, totalPages, p < totalPages - 1));
+
+        const canvas = await renderNodeToCanvas(pageClone);
+        const imgData = canvas.toDataURL('image/png');
+        const pdfPrintHeight = (canvas.height * PDF_PRINT_WIDTH) / canvas.width;
+
+        if (p > 0) pdf.addPage();
+        pdf.addImage(imgData, 'PNG', MARGIN_X, MARGIN_Y, PDF_PRINT_WIDTH, Math.min(pdfPrintHeight, MAX_PAGE_HEIGHT_MM));
       }
 
-      const footerRow = printClone.querySelector('.invoice-footer-row');
-      if (footerRow) {
-        footerRow.style.display = 'flex';
-        footerRow.style.flexWrap = 'nowrap';
-        footerRow.style.justifyContent = 'space-between';
-      }
-
-      wrapper.appendChild(printClone);
-      document.body.appendChild(wrapper);
-
-      // Wait a tick for layout and QR code image paint
-      await new Promise(r => setTimeout(r, 120));
-
-      const canvas = await html2canvas(printClone, {
-        scale: 2.5,
-        useCORS: true,
-        logging: false,
-        backgroundColor: '#FFFFFF',
-        width: 794,
-        windowWidth: 1200
-      });
-
-      document.body.removeChild(wrapper);
-
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4'
-      });
-
-      // A4 is 210mm x 297mm. Set clean 8mm horizontal margins.
-      const marginX = 8;
-      const marginY = 8;
-      const pdfPrintWidth = 210 - (marginX * 2); // 194mm
-      const pdfPrintHeight = (canvas.height * pdfPrintWidth) / canvas.width;
-
-      pdf.addImage(imgData, 'PNG', marginX, marginY, pdfPrintWidth, Math.min(pdfPrintHeight, 281));
       pdf.save(`Tax_Invoice_${invNo || 'UltraBlue'}.pdf`);
     } catch (err) {
       console.error('PDF generation error:', err);
-      // If error occurs, fallback to native browser print
       handlePrint();
     } finally {
       setIsGeneratingPdf(false);
@@ -381,7 +571,14 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
             <style>
               @page {
                 size: A4 portrait;
-                margin: 6mm 8mm;
+                margin: 6mm 7mm 10mm 7mm;
+                @bottom-right {
+                  content: "Page " counter(page) " of " counter(pages);
+                  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+                  font-size: 8.5pt;
+                  font-weight: 700;
+                  color: #0056D2;
+                }
               }
               * {
                 box-sizing: border-box;
@@ -397,14 +594,109 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                 padding: 0;
               }
               .printable-invoice-container {
-                border: 1.5px solid #0056D2 !important;
-                border-radius: 6px !important;
-                padding: 20px 24px !important;
+                border: none !important;
+                border-radius: 0 !important;
+                padding: 0 !important;
                 box-shadow: none !important;
                 width: 100% !important;
+                font-size: 10.5px !important;
+                line-height: 1.35 !important;
+              }
+              .invoice-print-layout {
+                width: 100% !important;
+                border-collapse: collapse !important;
+              }
+              .invoice-print-thead {
+                display: table-header-group !important;
+              }
+              .invoice-print-tfoot {
+                display: table-footer-group !important;
+              }
+              .invoice-print-footer-spacer {
+                height: 28px !important;
+              }
+              .invoice-page-ref-strip {
+                display: flex !important;
+                padding: 3px 8px !important;
+                margin-bottom: 6px !important;
+                font-size: 9.5px !important;
+              }
+              .invoice-header-row {
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                justify-content: space-between !important;
+                padding-bottom: 8px !important;
+                margin-bottom: 8px !important;
+              }
+              .invoice-info-grid {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 10px !important;
+                margin-top: 2px !important;
+                margin-bottom: 10px !important;
+              }
+              .invoice-info-grid > div {
+                padding: 8px 10px !important;
+              }
+              .invoice-items-table-wrap {
+                margin-bottom: 10px !important;
+              }
+              .invoice-items-table th {
+                padding: 6px 8px !important;
+              }
+              .invoice-items-table td {
+                padding: 6px 8px !important;
+              }
+              .invoice-summary-grid {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 12px !important;
+                padding-top: 8px !important;
+              }
+              .invoice-footer-row {
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                justify-content: space-between !important;
+                margin-top: 10px !important;
+                padding-top: 8px !important;
+              }
+              .invoice-promo-banner {
+                margin-top: 8px !important;
+                padding-top: 6px !important;
+              }
+              .invoice-promo-banner img {
+                max-height: 88px !important;
               }
               table {
                 border-collapse: collapse;
+              }
+              .invoice-items-table thead {
+                display: table-header-group !important;
+              }
+              .invoice-items-table tr {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+              }
+              .invoice-summary-block,
+              .invoice-footer-row,
+              .invoice-promo-banner {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+              }
+              .invoice-print-page-footer {
+                display: flex !important;
+                position: fixed !important;
+                bottom: 0 !important;
+                left: 0 !important;
+                right: 0 !important;
+                background-color: #FFFFFF !important;
+                border-top: 1.5px solid #0056D2 !important;
+                padding: 5px 2px 1px 2px !important;
+                justify-content: space-between !important;
+                align-items: center !important;
+                font-size: 8.5px !important;
+                color: #475569 !important;
+                z-index: 9999 !important;
               }
             </style>
           </head>
@@ -497,261 +789,339 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
             boxSizing: 'border-box'
           }}
         >
-          {/* Header with Official Logo & Company Tax Profile */}
-          <div className="invoice-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0056D2', paddingBottom: '16px', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
-            {/* Brand Logo & Name */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ transform: 'scale(1.05)', transformOrigin: 'left top' }}>
-                <Logo size="small" variant="light" subtitle={true} />
-              </div>
-              <div style={{ marginTop: '10px' }}>
-                <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 900, color: '#0056D2', letterSpacing: '-0.01em' }}>
-                  {companyData.name}
-                </h2>
-                <div style={{ fontSize: '11px', color: '#475569', maxWidth: '340px', marginTop: '2px' }}>
-                  {companyData.plantAddress}
-                </div>
-              </div>
-            </div>
+          <table className="invoice-print-layout" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            {/* REPEATING HEADER ON EVERY PRINTED PAGE */}
+            <thead className="invoice-print-thead">
+              <tr>
+                <td style={{ padding: 0 }}>
+                  {/* Header with Official Logo & Company Tax Profile */}
+                  <div className="invoice-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0056D2', paddingBottom: '14px', marginBottom: '12px', flexWrap: 'wrap', gap: '12px' }}>
+                    {/* Brand Logo & Name */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <div style={{ transform: 'scale(1.05)', transformOrigin: 'left top' }}>
+                        <Logo size="small" variant="light" subtitle={true} />
+                      </div>
+                      <div style={{ marginTop: '8px' }}>
+                        <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 900, color: '#0056D2', letterSpacing: '-0.01em' }}>
+                          {companyData.name}
+                        </h2>
+                        <div style={{ fontSize: '11px', color: '#475569', maxWidth: '340px', marginTop: '2px' }}>
+                          {companyData.plantAddress}
+                        </div>
+                      </div>
+                    </div>
 
-            {/* Statutory Registration Details */}
-            <div className="invoice-statutory-box" style={{ textAlign: 'right', fontSize: '11px', color: '#334155', backgroundColor: '#F8FAFC', padding: '10px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', minWidth: '220px' }}>
-              <div><span style={{ color: '#64748B' }}>GSTIN:</span> <strong style={{ fontFamily: 'monospace', color: '#0056D2', fontSize: '12px' }}>{companyData.gstin}</strong></div>
-              <div><span style={{ color: '#64748B' }}>CIN:</span> <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>{companyData.cin}</span></div>
-              {companyData.phone && <div style={{ color: '#64748B', marginTop: '4px', fontSize: '10px' }}>Helpline: {companyData.phone}</div>}
-              {companyData.email && <div style={{ color: '#64748B', fontSize: '10px' }}>Email: {companyData.email}</div>}
-            </div>
-          </div>
+                    {/* Statutory Registration Details */}
+                    <div className="invoice-statutory-box" style={{ textAlign: 'right', fontSize: '11px', color: '#334155', backgroundColor: '#F8FAFC', padding: '10px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', minWidth: '220px' }}>
+                      <div><span style={{ color: '#64748B' }}>GSTIN:</span> <strong style={{ fontFamily: 'monospace', color: '#0056D2', fontSize: '12px' }}>{companyData.gstin}</strong></div>
+                      {companyData.phone && <div style={{ color: '#64748B', marginTop: '3px', fontSize: '10px' }}>Helpline: {companyData.phone}</div>}
+                      {companyData.email && <div style={{ color: '#64748B', fontSize: '10px' }}>Email: {companyData.email}</div>}
+                    </div>
+                  </div>
 
-          {/* Title & Official Stamp Band */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#0056D2', color: '#FFFFFF', padding: '8px 14px', borderRadius: '4px', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
-            <div style={{ fontSize: '13px', fontWeight: 900, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-              TAX INVOICE & DISPENSING SLIP
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', backgroundColor: '#FFFFFF', color: '#0056D2', padding: '2px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800 }}>
-              <Check size={12} strokeWidth={3} />
-              <span>ORIGINAL FOR RECIPIENT</span>
-            </div>
-          </div>
+                  {/* Title & Official Stamp Band */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#0056D2', color: '#FFFFFF', padding: '7px 14px', borderRadius: '4px', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 900, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                      TAX INVOICE &amp; DISPENSING SLIP
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', backgroundColor: '#FFFFFF', color: '#0056D2', padding: '2px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800 }}>
+                      <Check size={12} strokeWidth={3} />
+                      <span>ORIGINAL FOR RECIPIENT</span>
+                    </div>
+                  </div>
 
-          {/* Invoice & Customer Metadata 2-Column Grid */}
-          <div className="invoice-info-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '14px', marginBottom: '18px' }}>
-            {/* Left: Invoice Metadata */}
-            <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', padding: '12px', backgroundColor: '#F8FAFC' }}>
-              <div style={{ fontSize: '11px', fontWeight: 800, color: '#0056D2', textTransform: 'uppercase', marginBottom: '8px', borderBottom: '1px solid #E2E8F0', paddingBottom: '4px' }}>
-                Invoice & Dispensing Info
-              </div>
-              <table style={{ width: '100%', fontSize: '11px' }}>
-                <tbody>
-                  <tr>
-                    <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Invoice No:</td>
-                    <td><strong style={{ color: '#0056D2', fontFamily: 'monospace', fontSize: '12px' }}>{invNo}</strong></td>
-                  </tr>
-                  <tr>
-                    <td style={{ color: '#64748B', padding: '2px 0' }}>Date & Time:</td>
-                    <td><strong>{dateDisplay}</strong></td>
-                  </tr>
-                  {depotDisplay && (
-                    <tr>
-                      <td style={{ color: '#64748B', padding: '2px 0' }}>Depot / Hub:</td>
-                      <td><strong>{depotDisplay}</strong></td>
-                    </tr>
-                  )}
-                  {operatorDisplay && (
-                    <tr>
-                      <td style={{ color: '#64748B', padding: '2px 0' }}>POS Terminal:</td>
-                      <td><strong>{operatorDisplay}</strong></td>
-                    </tr>
-                  )}
-                  <tr>
-                    <td style={{ color: '#64748B', padding: '2px 0' }}>Place of Supply:</td>
-                    <td><strong>21-ODISHA (State Code: 21)</strong></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+                  {/* Compact Reference Strip (shown on every printed/PDF page so continuation pages stay identified) */}
+                  <div
+                    className="invoice-page-ref-strip"
+                    style={{
+                      display: 'none',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      backgroundColor: '#F1F5F9',
+                      border: '1px solid #CBD5E1',
+                      borderRadius: '4px',
+                      padding: '4px 10px',
+                      marginBottom: '10px',
+                      fontSize: '10px',
+                      color: '#334155',
+                      gap: '12px'
+                    }}
+                  >
+                    <span><strong>Invoice No:</strong> <span style={{ color: '#0056D2', fontFamily: 'monospace', fontWeight: 800 }}>{invNo}</span></span>
+                    <span><strong>Date:</strong> {dateDisplay}</span>
+                    <span><strong>Customer:</strong> {customerNameDisplay}</span>
+                    {vehicleDisplay && <span><strong>Vehicle:</strong> {vehicleDisplay}</span>}
+                  </div>
+                </td>
+              </tr>
+            </thead>
 
-            {/* Right: Billed To / Customer Details */}
-            <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', padding: '12px', backgroundColor: '#F8FAFC' }}>
-              <div style={{ fontSize: '11px', fontWeight: 800, color: '#0056D2', textTransform: 'uppercase', marginBottom: '8px', borderBottom: '1px solid #E2E8F0', paddingBottom: '4px' }}>
-                Billed To / Recipient Details
-              </div>
-              <table style={{ width: '100%', fontSize: '11px' }}>
-                <tbody>
-                  <tr>
-                    <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Customer Name:</td>
-                    <td><strong style={{ color: '#0F172A' }}>{customerNameDisplay}</strong></td>
-                  </tr>
-                  {vehicleDisplay && (
-                    <tr>
-                      <td style={{ color: '#64748B', padding: '2px 0' }}>Vehicle Reg No:</td>
-                      <td><strong style={{ color: '#0056D2', fontFamily: 'monospace', fontSize: '12px' }}>{vehicleDisplay}</strong></td>
-                    </tr>
-                  )}
-                  {customerPhoneDisplay && (
-                    <tr>
-                      <td style={{ color: '#64748B', padding: '2px 0' }}>Mobile / Phone:</td>
-                      <td><strong>{customerPhoneDisplay}</strong></td>
-                    </tr>
-                  )}
-                  {paymentDisplay && (
-                    <tr>
-                      <td style={{ color: '#64748B', padding: '2px 0' }}>Payment Mode:</td>
-                      <td><strong style={{ color: '#059669' }}>{paymentDisplay}</strong></td>
-                    </tr>
-                  )}
-                  <tr>
-                    <td style={{ color: '#64748B', padding: '2px 0' }}>Payment Status:</td>
-                    <td><span style={{ backgroundColor: '#DCFCE7', color: '#166534', padding: '1px 6px', borderRadius: '4px', fontWeight: 800, fontSize: '10px' }}>{invoice.paymentStatus || 'PAID (100% SETTLED)'}</span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+            {/* MAIN INVOICE BODY */}
+            <tbody className="invoice-print-tbody">
+              <tr>
+                <td style={{ padding: 0 }}>
+                  {/* Invoice & Customer Metadata 2-Column Grid */}
+                  <div className="invoice-info-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '14px', marginTop: '6px', marginBottom: '16px' }}>
+                    {/* Left: Invoice Metadata */}
+                    <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', padding: '12px', backgroundColor: '#F8FAFC' }}>
+                      <div style={{ fontSize: '11px', fontWeight: 800, color: '#0056D2', textTransform: 'uppercase', marginBottom: '8px', borderBottom: '1px solid #E2E8F0', paddingBottom: '4px' }}>
+                        Invoice &amp; Dispensing Info
+                      </div>
+                      <table style={{ width: '100%', fontSize: '11px' }}>
+                        <tbody>
+                          <tr>
+                            <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Invoice No:</td>
+                            <td><strong style={{ color: '#0056D2', fontFamily: 'monospace', fontSize: '12px' }}>{invNo}</strong></td>
+                          </tr>
+                          <tr>
+                            <td style={{ color: '#64748B', padding: '2px 0' }}>Date &amp; Time:</td>
+                            <td><strong>{dateDisplay}</strong></td>
+                          </tr>
+                          {depotDisplay && (
+                            <tr>
+                              <td style={{ color: '#64748B', padding: '2px 0' }}>Depot / Hub:</td>
+                              <td><strong>{depotDisplay}</strong></td>
+                            </tr>
+                          )}
+                          {operatorDisplay && (
+                            <tr>
+                              <td style={{ color: '#64748B', padding: '2px 0' }}>POS Terminal:</td>
+                              <td><strong>{operatorDisplay}</strong></td>
+                            </tr>
+                          )}
+                          <tr>
+                            <td style={{ color: '#64748B', padding: '2px 0' }}>Place of Supply:</td>
+                            <td><strong>21-ODISHA (State Code: 21)</strong></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
 
-          {/* Itemized Table with Horizontal Touch Scroll */}
-          <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', marginBottom: '16px', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
-            <table style={{ width: '100%', minWidth: '480px', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ backgroundColor: '#0056D2', color: '#FFFFFF', fontSize: '10.5px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  <th style={{ padding: '8px 10px', textAlign: 'left', width: '30px' }}>#</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'left' }}>Description of Goods / Packaging</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'center', width: '75px' }}>HSN Code</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'center', width: '75px' }}>Qty</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right', width: '90px' }}>Rate/Unit (₹)</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right', width: '100px' }}>Total Value (₹)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(invoice.items || []).map((item, idx) => {
-                  const itemPrice = parseFloat(item.unitPrice || 0);
-                  const itemQty = parseInt(item.qty || item.quantity || 1, 10);
-                  const itemTotal = parseFloat(item.amount ?? item.total ?? (itemPrice * itemQty));
+                    {/* Right: Billed To / Customer Details */}
+                    <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', padding: '12px', backgroundColor: '#F8FAFC' }}>
+                      <div style={{ fontSize: '11px', fontWeight: 800, color: '#0056D2', textTransform: 'uppercase', marginBottom: '8px', borderBottom: '1px solid #E2E8F0', paddingBottom: '4px' }}>
+                        Billed To / Recipient Details
+                      </div>
+                      <table style={{ width: '100%', fontSize: '11px' }}>
+                        <tbody>
+                          <tr>
+                            <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Customer Name:</td>
+                            <td><strong style={{ color: '#0F172A' }}>{customerNameDisplay}</strong></td>
+                          </tr>
+                          {vehicleDisplay && (
+                            <tr>
+                              <td style={{ color: '#64748B', padding: '2px 0' }}>Vehicle Reg No:</td>
+                              <td><strong style={{ color: '#0056D2', fontFamily: 'monospace', fontSize: '12px' }}>{vehicleDisplay}</strong></td>
+                            </tr>
+                          )}
+                          {customerPhoneDisplay && (
+                            <tr>
+                              <td style={{ color: '#64748B', padding: '2px 0' }}>Mobile / Phone:</td>
+                              <td><strong>{customerPhoneDisplay}</strong></td>
+                            </tr>
+                          )}
+                          {paymentDisplay && (
+                            <tr>
+                              <td style={{ color: '#64748B', padding: '2px 0' }}>Payment Mode:</td>
+                              <td><strong style={{ color: '#059669' }}>{paymentDisplay}</strong></td>
+                            </tr>
+                          )}
+                          <tr>
+                            <td style={{ color: '#64748B', padding: '2px 0' }}>Payment Status:</td>
+                            <td><span style={{ backgroundColor: '#DCFCE7', color: '#166534', padding: '1px 6px', borderRadius: '4px', fontWeight: 800, fontSize: '10px' }}>{invoice.paymentStatus || 'PAID (100% SETTLED)'}</span></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
 
-                  return (
-                    <tr key={idx} style={{ borderBottom: '1px solid #E2E8F0', backgroundColor: idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC' }}>
-                      <td style={{ padding: '10px', color: '#64748B' }}>{idx + 1}</td>
-                      <td style={{ padding: '10px' }}>
-                        <strong style={{ color: '#0F172A', fontSize: '12.5px' }}>{item.name || invoice.productName || ''}</strong>
-                        {(item.batchNo || item.batch_number) && (
-                          <div style={{ fontSize: '10.5px', color: '#0284C7', fontWeight: 600 }}>
-                            Batch No: {item.batchNo || item.batch_number}
+                  {/* Itemized Table with Horizontal Touch Scroll */}
+                  <div className="invoice-items-table-wrap" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', marginBottom: '16px', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
+                    <table className="invoice-items-table" style={{ width: '100%', minWidth: '480px', borderCollapse: 'collapse' }}>
+                      <thead>
+                        <tr style={{ backgroundColor: '#0056D2', color: '#FFFFFF', fontSize: '10.5px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          <th style={{ padding: '8px 10px', textAlign: 'left', width: '30px' }}>#</th>
+                          <th style={{ padding: '8px 10px', textAlign: 'left' }}>Description of Goods / Packaging</th>
+                          <th style={{ padding: '8px 10px', textAlign: 'center', width: '75px' }}>HSN Code</th>
+                          <th style={{ padding: '8px 10px', textAlign: 'center', width: '75px' }}>Qty</th>
+                          <th style={{ padding: '8px 10px', textAlign: 'right', width: '90px' }}>Rate/Unit (₹)</th>
+                          <th style={{ padding: '8px 10px', textAlign: 'right', width: '100px' }}>Total Value (₹)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(invoice.items || []).map((item, idx) => {
+                          const itemPrice = parseFloat(item.unitPrice || 0);
+                          const itemQty = parseInt(item.qty || item.quantity || 1, 10);
+                          const itemTotal = parseFloat(item.amount ?? item.total ?? (itemPrice * itemQty));
+
+                          return (
+                            <tr key={idx} style={{ borderBottom: '1px solid #E2E8F0', backgroundColor: idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                              <td style={{ padding: '9px 10px', color: '#64748B' }}>{idx + 1}</td>
+                              <td style={{ padding: '9px 10px' }}>
+                                <strong style={{ color: '#0F172A', fontSize: '12.5px' }}>{item.name || invoice.productName || ''}</strong>
+                                {(item.batchNo || item.batch_number) && (
+                                  <div style={{ fontSize: '10.5px', color: '#0284C7', fontWeight: 600 }}>
+                                    Batch No: {item.batchNo || item.batch_number}
+                                  </div>
+                                )}
+                              </td>
+                              <td style={{ padding: '9px 10px', textAlign: 'center', fontFamily: 'monospace', fontWeight: 600 }}>{item.hsn_code || item.hsn || COMPANY_INFO.defaultHsn || '31021000'}</td>
+                              <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: 800, color: '#0369A1' }}>{itemQty}</td>
+                              <td style={{ padding: '9px 10px', textAlign: 'right' }}>₹ {itemPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 800 }}>₹ {itemTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Summary, Certification Badge, and GST Tax Breakdown (never splits across pages) */}
+                  <div className="invoice-summary-block" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                    <div className="invoice-summary-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '16px', alignItems: 'flex-start', borderTop: '1px solid #CBD5E1', paddingTop: '14px' }}>
+                      {/* Left: Amount in Words & Manufacturer Certification */}
+                      <div>
+                        <div style={{ fontSize: '10.5px', color: '#64748B', marginBottom: '4px' }}>Invoice Amount (in words):</div>
+                        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#0F172A', backgroundColor: '#F8FAFC', padding: '8px 10px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
+                          {numberToWords(grandTotal)}
+                        </div>
+
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '12px',
+                          marginTop: '12px',
+                          backgroundColor: '#FFFFFF',
+                          padding: '8px 12px',
+                          borderRadius: '6px',
+                          border: '1px solid #E2E8F0',
+                          boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
+                        }}>
+                          <img
+                            src="/images/ayush_green_energy_logo.jpg"
+                            alt="Ayush Green Energy"
+                            style={{
+                              height: '52px',
+                              width: 'auto',
+                              objectFit: 'contain',
+                              borderRadius: '4px',
+                              flexShrink: 0
+                            }}
+                          />
+                          <div style={{ fontSize: '10px', color: '#475569', lineHeight: 1.4 }}>
+                            <strong style={{ fontSize: '11.5px', color: '#15803D', display: 'block', marginBottom: '2px' }}>
+                              Ayush Green Energy
+                            </strong>
+                            <span>Manufacturer of Genuine DEF • ISO 22241 &amp; BIS Certified AUS 32 Fleet Solution</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Right: Detailed Tax Summary */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: '11.5px' }}>
+                          <span style={{ color: '#64748B' }}>Gross Subtotal:</span>
+                          <strong>₹ {subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                        </div>
+                        {discount > 0 && (
+                          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', color: '#16A34A', fontSize: '11.5px', fontWeight: 700 }}>
+                            <span>Counter Discount:</span>
+                            <span>- ₹ {discount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           </div>
                         )}
-                      </td>
-                      <td style={{ padding: '10px', textAlign: 'center', fontFamily: 'monospace', fontWeight: 600 }}>31021000</td>
-                      <td style={{ padding: '10px', textAlign: 'center', fontWeight: 800, color: '#0369A1' }}>{itemQty}</td>
-                      <td style={{ padding: '10px', textAlign: 'right' }}>₹ {itemPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                      <td style={{ padding: '10px', textAlign: 'right', fontWeight: 800 }}>₹ {itemTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', borderTop: '1px dashed #E2E8F0', fontSize: '11.5px' }}>
+                          <span style={{ color: '#64748B' }}>Total Taxable Value:</span>
+                          <strong>₹ {taxable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: '11.5px' }}>
+                          <span style={{ color: '#64748B' }}>Central GST (CGST @ 9%):</span>
+                          <strong>₹ {cgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: '11.5px' }}>
+                          <span style={{ color: '#64748B' }}>State GST (SGST @ 9%):</span>
+                          <strong>₹ {sgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                        </div>
+                        {Math.abs(roundOff) > 0.001 && (
+                          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: '11.5px' }}>
+                            <span style={{ color: '#64748B' }}>Round Off:</span>
+                            <strong style={{ color: roundOff >= 0 ? '#16A34A' : '#D97706' }}>
+                              {roundOff >= 0 ? `+ ₹ ${roundOff.toFixed(2)}` : `- ₹ ${Math.abs(roundOff).toFixed(2)}`}
+                            </strong>
+                          </div>
+                        )}
 
-          {/* Summary, Scannable QR, and GST Tax Breakdown */}
-          <div className="invoice-summary-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '16px', alignItems: 'flex-start', borderTop: '1px solid #CBD5E1', paddingTop: '14px' }}>
-            {/* Left: Amount in Words & Dynamic Scannable QR Code */}
-            <div>
-              <div style={{ fontSize: '10.5px', color: '#64748B', marginBottom: '4px' }}>Invoice Amount (in words):</div>
-              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#0F172A', backgroundColor: '#F8FAFC', padding: '8px 10px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
-                {numberToWords(grandTotal)}
-              </div>
+                        {/* Grand Total Highlight Badge */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', backgroundColor: '#0056D2', color: '#FFFFFF', borderRadius: '6px', marginTop: '6px', alignItems: 'center' }}>
+                          <span style={{ fontSize: '12px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                            Grand Total (INR):
+                          </span>
+                          <span style={{ fontSize: '17px', fontWeight: 900 }}>
+                            ₹ {grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
 
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                marginTop: '12px',
-                backgroundColor: '#FFFFFF',
-                padding: '8px 12px',
-                borderRadius: '6px',
-                border: '1px solid #E2E8F0',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-              }}>
-                <img
-                  src="/images/ayush_green_energy_logo.jpg"
-                  alt="Ayush Green Energy"
-                  style={{
-                    height: '52px',
-                    width: 'auto',
-                    objectFit: 'contain',
-                    borderRadius: '4px',
-                    flexShrink: 0
-                  }}
-                />
-                <div style={{ fontSize: '10px', color: '#475569', lineHeight: 1.4 }}>
-                  <strong style={{ fontSize: '11.5px', color: '#15803D', display: 'block', marginBottom: '2px' }}>
-                    Ayush Green Energy
-                  </strong>
-                  <span>Manufacturer of Genuine DEF • ISO 22241 &amp; BIS Certified AUS 32 Fleet Solution</span>
-                </div>
-              </div>
-            </div>
+                  {/* Bottom Compliance Certification Seal & System Signature Stamp */}
+                  <div className="invoice-footer-row" style={{ marginTop: '18px', borderTop: '1.5px solid #0056D2', paddingTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', fontSize: '9.5px', color: '#64748B', flexWrap: 'wrap', gap: '12px', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                    <div style={{ maxWidth: '420px' }}>
+                      <strong>Statutory Declaration:</strong> We declare that this invoice shows actual price of the goods described and all particulars are true and correct.<br />
+                      <span style={{ color: '#0056D2', fontWeight: 600 }}>This is a computer-generated tax invoice verified by {companyData.name} billing engine.</span>
+                    </div>
+                    <div style={{ textAlign: 'right', minWidth: '160px' }}>
+                      <div style={{ color: '#0056D2', fontWeight: 800, fontSize: '12px' }}>
+                        {operatorDisplay || companyData.name}
+                      </div>
+                      <div style={{ fontSize: '9.5px', color: '#64748B', marginTop: '1px' }}>
+                        {operatorDisplay ? `Billing Executive • ${companyData.name}` : companyData.name}
+                      </div>
+                      <div style={{ marginTop: '16px', borderTop: '1px solid #94A3B8', paddingTop: '3px', fontSize: '9px', color: '#475569' }}>
+                        Authorized Signatory
+                      </div>
+                    </div>
+                  </div>
 
-            {/* Right: Detailed Tax Summary */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: '11.5px' }}>
-                <span style={{ color: '#64748B' }}>Gross Subtotal:</span>
-                <strong>₹ {subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-              </div>
-              {discount > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', color: '#16A34A', fontSize: '11.5px', fontWeight: 700 }}>
-                  <span>Counter Discount:</span>
-                  <span>- ₹ {discount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                </div>
-              )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', borderTop: '1px dashed #E2E8F0', fontSize: '11.5px' }}>
-                <span style={{ color: '#64748B' }}>Total Taxable Value:</span>
-                <strong>₹ {taxable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: '11.5px' }}>
-                <span style={{ color: '#64748B' }}>Central GST (CGST @ 9%):</span>
-                <strong>₹ {cgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: '11.5px' }}>
-                <span style={{ color: '#64748B' }}>State GST (SGST @ 9%):</span>
-                <strong>₹ {sgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-              </div>
-              {Math.abs(roundOff) > 0.001 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: '11.5px' }}>
-                  <span style={{ color: '#64748B' }}>Round Off:</span>
-                  <strong style={{ color: roundOff >= 0 ? '#16A34A' : '#D97706' }}>
-                    {roundOff >= 0 ? `+ ₹ ${roundOff.toFixed(2)}` : `- ₹ ${Math.abs(roundOff).toFixed(2)}`}
-                  </strong>
-                </div>
-              )}
+                  {/* Admin-Configured Invoice Footer Advertisement Banner */}
+                  {COMPANY_INFO.invoiceFooterImage && (
+                    <div className="invoice-promo-banner" style={{ marginTop: '14px', borderTop: '1px dashed #CBD5E1', paddingTop: '10px', textAlign: 'center', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                      <img
+                        src={COMPANY_INFO.invoiceFooterImage}
+                        alt="Promotional Banner"
+                        crossOrigin="anonymous"
+                        style={{
+                          width: '100%',
+                          aspectRatio: '1200 / 220',
+                          maxHeight: '120px',
+                          objectFit: 'cover',
+                          borderRadius: '6px',
+                          display: 'block',
+                          margin: '0 auto'
+                        }}
+                      />
+                    </div>
+                  )}
+                </td>
+              </tr>
+            </tbody>
 
-              {/* Grand Total Highlight Badge */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', backgroundColor: '#0056D2', color: '#FFFFFF', borderRadius: '6px', marginTop: '6px', alignItems: 'center' }}>
-                <span style={{ fontSize: '12px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Grand Total (INR):
-                </span>
-                <span style={{ fontSize: '17px', fontWeight: 900 }}>
-                  ₹ {grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
-              </div>
-            </div>
-          </div>
+            {/* PRINT-ONLY SPACER SO BODY NEVER OVERLAPS FIXED FOOTER */}
+            <tfoot className="invoice-print-tfoot">
+              <tr>
+                <td style={{ padding: 0 }}>
+                  <div className="invoice-print-footer-spacer" style={{ height: 0 }} />
+                </td>
+              </tr>
+            </tfoot>
+          </table>
 
-          {/* Bottom Compliance Certification Seal & System Signature Stamp */}
-          <div className="invoice-footer-row" style={{ marginTop: '20px', borderTop: '1.5px solid #0056D2', paddingTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', fontSize: '9.5px', color: '#64748B', flexWrap: 'wrap', gap: '12px' }}>
-            <div style={{ maxWidth: '420px' }}>
-              <strong>Statutory Declaration:</strong> We declare that this invoice shows actual price of the goods described and all particulars are true and correct.<br />
-              <span style={{ color: '#0056D2', fontWeight: 600 }}>This is a computer-generated tax invoice verified by {companyData.name} billing engine.</span>
-            </div>
-            <div style={{ textAlign: 'right', minWidth: '160px' }}>
-              <div style={{ color: '#0056D2', fontWeight: 800, fontSize: '12px' }}>
-                {operatorDisplay || companyData.name}
-              </div>
-              <div style={{ fontSize: '9.5px', color: '#64748B', marginTop: '1px' }}>
-                {operatorDisplay ? `Billing Executive • ${companyData.name}` : companyData.name}
-              </div>
-              <div style={{ marginTop: '16px', borderTop: '1px solid #94A3B8', paddingTop: '3px', fontSize: '9px', color: '#475569' }}>
-                Authorized Signatory
-              </div>
-            </div>
+          {/* FIXED EVERY-PAGE PRINT FOOTER (hidden on screen, pinned to bottom of every printed page) */}
+          <div className="invoice-print-page-footer" style={{ display: 'none' }}>
+            <span>
+              <strong style={{ color: '#0056D2' }}>{companyData.name}</strong> • GSTIN: {companyData.gstin} • ISO 22241 &amp; IS 17042 Certified
+            </span>
+            <span>Subject to Odisha Jurisdiction • E. &amp; O.E.</span>
+            <span style={{ color: '#0056D2', fontWeight: 700 }}>Invoice #{invNo}</span>
           </div>
         </div>
       </div>

@@ -11,7 +11,8 @@ import { DistributorPortal } from './views/DistributorPortal';
 import { SalesOperatorTerminal } from './views/SalesOperatorTerminal';
 import { VendorPortal } from './views/VendorPortal';
 import { AdminDashboard } from './views/AdminDashboard';
-import { AuthAPI, PromotionAPI } from './services/api';
+import { AuthAPI, PromotionAPI, SettingsAPI } from './services/api';
+import { updateCompanyInfoCache, subscribeCompanyInfo } from './config/companyInfo';
 import { ROLES } from './config/roles';
 import { ToastProvider } from './context/ToastContext';
 import './styles/tokens.css';
@@ -39,6 +40,7 @@ export const ROUTES = [
   { path: '/admin/sales', role: 'admin', tab: 'admin_sales', aliases: ['/admin/invoices', '/admin/billing', '/admin/pos-invoices'], title: 'Direct Sales & POS Invoices Register', crumbs: [] },
   { path: '/admin/enquiries', role: 'admin', tab: 'admin_inquiries', aliases: ['/admin/inquiries', '/admin/leads'], title: 'Commercial Customer Enquiries & Bulk Leads', crumbs: [] },
   { path: '/admin/reports', role: 'admin', tab: 'admin_reports', aliases: ['/admin/analytics', '/admin/stats'], title: 'Reports, Analytics & Financial Intelligence', crumbs: [] },
+  { path: '/admin/settings', role: 'admin', tab: 'admin_settings', aliases: ['/admin/company-settings', '/admin/gst-settings'], title: 'Company, GST & Invoice Settings', crumbs: [] },
 
   // Distributor Routes
   { path: '/distributor', role: 'distributor', tab: 'dist_dashboard', exact: true, title: 'B2B Distributor Operations Portal', crumbs: [] },
@@ -248,6 +250,18 @@ function AppContent() {
   }, []);
 
   // Restore authenticated session on mount and refresh user profile (e.g. reassigned hub/status) from DB
+  const [, setCompanyVersion] = useState(0);
+
+  useEffect(() => {
+    const unsubscribe = subscribeCompanyInfo(() => setCompanyVersion((v) => v + 1));
+    SettingsAPI.getCompany()
+      .then((data) => {
+        if (data) updateCompanyInfoCache(data);
+      })
+      .catch(() => {});
+    return unsubscribe;
+  }, []);
+
   useEffect(() => {
     const session = JWT_AUTH.getSession();
     if (session && session.user) {

@@ -25,17 +25,9 @@ import { AdminVendorEntriesView } from './admin/AdminVendorEntriesView';
 import { AdminSalesInvoicesView } from './admin/AdminSalesInvoicesView';
 import { AdminCustomerEnquiriesView } from './admin/AdminCustomerEnquiriesView';
 import { AdminReportsAnalyticsView } from './admin/AdminReportsAnalyticsView';
+import { AdminSettingsView } from './admin/AdminSettingsView';
+import { COMPANY_INFO } from '../config/companyInfo';
 import { toast } from '../context/ToastContext';
-
-const COMPANY_INFO = {
-  name: 'AYUSH GREEN ENERGY',
-  tagline: 'Leading Manufacturer & Dispenser of UltraBlue+ AUS 32 DEF & Industrial Clean Fluids',
-  plantAddress: 'At- Guagan, Dist- Bhadrak, Odisha, Pin- 756101',
-  salesHotline: '+91 8328826667 / +91 9853675971',
-  email: 'info@ayushgreenenergy.com / support@ultrablueplus.com',
-  gstin: '21AABCU9603R1ZM',
-  cin: 'U23209OR2026PTC048912'
-};
 
 export const AdminDashboard = ({ authUser, activeTab = 'admin_dashboard', onTabChange }) => {
   const [loading, setLoading] = useState(false);
@@ -436,6 +428,13 @@ export const AdminDashboard = ({ authUser, activeTab = 'admin_dashboard', onTabC
             exportToCSV={exportToCSV}
             onShowToast={showToast}
             COMPANY_INFO={COMPANY_INFO}
+          />
+        );
+
+      case 'settings':
+        return (
+          <AdminSettingsView
+            onShowToast={showToast}
           />
         );
 

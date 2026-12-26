@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CompanySetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -171,7 +172,7 @@ class InvoiceController extends Controller
                     ->select('products.gst_rate', 'products.is_gst_inclusive')
                     ->first();
 
-                $gstRate = ($productInfo && isset($productInfo->gst_rate)) ? floatval($productInfo->gst_rate) : floatval(config('company.default_gst_rate', 18.00));
+                $gstRate = ($productInfo && isset($productInfo->gst_rate)) ? floatval($productInfo->gst_rate) : floatval(CompanySetting::getValue('default_gst_rate', 18.00));
                 $isInclusive = ($productInfo && isset($productInfo->is_gst_inclusive)) ? (bool) $productInfo->is_gst_inclusive : true;
 
                 if ($isInclusive) {
@@ -207,7 +208,7 @@ class InvoiceController extends Controller
 
             // Dynamic Sequential Invoice Number: {PREFIX}YY-0000001
             $year = date('y');
-            $prefix = config('company.invoice_prefix', 'INVOICE-') . "{$year}-";
+            $prefix = CompanySetting::getValue('invoice_prefix', 'INVOICE-') . "{$year}-";
 
             $latestInvoice = DB::table('invoices')
                 ->where('invoice_number', 'LIKE', "{$prefix}%")
@@ -440,19 +441,21 @@ class InvoiceController extends Controller
             )
             ->get();
 
-        // Company & Plant details dynamically retrieved from config and database
-        $companyName = config('company.name', 'AYUSH GREEN ENERGY');
-        $brandName = config('company.brand', 'UltraBlue+ Diesel Exhaust Fluid (DEF)');
+        // Company & Plant details dynamically retrieved from admin settings (DB) with .env/config fallback
+        $companySettings = CompanySetting::getAllMerged();
+        $companyName = $companySettings['name'] ?? 'AYUSH GREEN ENERGY';
+        $brandName = $companySettings['brand'] ?? 'UltraBlue+ Diesel Exhaust Fluid (DEF)';
         $plantAddress = !empty($invoice->location_address)
             ? trim("{$invoice->location_address}, {$invoice->location_city}, {$invoice->location_state}" . (!empty($invoice->location_pincode) ? " - {$invoice->location_pincode}" : ''))
-            : config('company.plant_address', 'At- Guagan, Dist- Bhadrak, Odisha, Pin- 756101, India');
-        $gstin = config('company.gstin', '21AABCU9603R1ZM');
-        $cin = config('company.cin', 'U23209OR2026PTC048912');
-        $phone = $invoice->location_phone ?: config('company.phone', '+91 9853675971');
-        $email = config('company.email', 'ayush.greenenergy1@gmail.com');
-        $state = $invoice->location_state ?: config('company.state', 'Odisha');
-        $stateCode = config('company.state_code', '21');
-        $defaultHsn = config('company.default_hsn', '31021000');
+            : ($companySettings['plant_address'] ?? 'At- Guagan, Dist- Bhadrak, Odisha, Pin- 756101, India');
+        $gstin = $companySettings['gstin'] ?? '21AABCU9603R1ZM';
+        $cin = $companySettings['cin'] ?? 'U23209OR2026PTC048912';
+        $phone = $invoice->location_phone ?: ($companySettings['phone'] ?? '+91 9853675971');
+        $email = $companySettings['email'] ?? 'ayush.greenenergy1@gmail.com';
+        $state = $invoice->location_state ?: ($companySettings['state'] ?? 'Odisha');
+        $stateCode = $companySettings['state_code'] ?? '21';
+        $defaultHsn = $companySettings['default_hsn'] ?? '31021000';
+        $manufacturerName = $companySettings['manufacturer'] ?? 'Ayush Green Energy';
 
         $dateFormatted = date('d M Y, h:i A', strtotime($invoice->created_at));
         $grandTotalFormatted = number_format((float) $invoice->grand_total, 2);
@@ -489,6 +492,28 @@ class InvoiceController extends Controller
         }
         $logoDataUri = file_exists($logoPath) ? ('data:image/jpeg;base64,' . base64_encode(file_get_contents($logoPath))) : '';
         $logoImgTag = $logoDataUri ? "<img src=\"{$logoDataUri}\" alt=\"Ayush Green Energy\" style=\"height: 44px; width: auto; object-fit: contain;\">" : "";
+
+        // Admin-configured Invoice Footer Banner (Advertisement)
+        $footerImageRaw = trim((string) ($companySettings['invoice_footer_image'] ?? ''));
+        $footerBannerHtml = '';
+        if (!empty($footerImageRaw)) {
+            $footerImgSrc = $footerImageRaw;
+            if (strpos($footerImageRaw, '/api/products/image/') !== false) {
+                $cleanFooterFile = basename(parse_url($footerImageRaw, PHP_URL_PATH) ?: $footerImageRaw);
+                $localFooterPath = public_path('uploads/products/' . $cleanFooterFile);
+                if (!file_exists($localFooterPath)) {
+                    $localFooterPath = storage_path('app/public/products/' . $cleanFooterFile);
+                }
+                if (file_exists($localFooterPath)) {
+                    $mime = mime_content_type($localFooterPath) ?: 'image/jpeg';
+                    $footerImgSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($localFooterPath));
+                }
+            }
+            $footerBannerHtml = "
+                <div style=\"margin-top: 10px; border-top: 1px dashed #cbd5e1; padding-top: 8px; text-align: center;\">
+                    <img src=\"{$footerImgSrc}\" alt=\"Promotional Banner\" style=\"max-width: 100%; max-height: 85px; width: 100%; object-fit: contain; border-radius: 4px;\">
+                </div>";
+        }
 
         $itemsHtml = '';
         $sno = 1;
@@ -531,12 +556,14 @@ class InvoiceController extends Controller
             ";
         }
 
-        // Terms & Conditions dynamically rendered from config
-        $terms = config('company.terms', [
-            'Manufactured strictly adhering to ISO 22241-1 & BIS specifications.',
-            'Keep sealed and store between -11°C and 30°C away from direct sunlight.',
-            'Electronic GST invoice generated under Section 31 of CGST Act.'
-        ]);
+        // Terms & Conditions dynamically rendered from admin settings / config
+        $terms = !empty($companySettings['terms']) && is_array($companySettings['terms'])
+            ? $companySettings['terms']
+            : [
+                'Manufactured strictly adhering to ISO 22241-1 & BIS specifications.',
+                'Keep sealed and store between -11°C and 30°C away from direct sunlight.',
+                'Electronic GST invoice generated under Section 31 of CGST Act.'
+            ];
         $termsHtml = '';
         foreach ($terms as $idx => $term) {
             $num = $idx + 1;
@@ -691,7 +718,6 @@ class InvoiceController extends Controller
                         <td width="42%" align="right" style="vertical-align: top;">
                             <div class="statutory-box">
                                 <div><span style="color: #64748b;">GSTIN:</span> <strong style="font-family: monospace; color: #0056D2;">{$gstin}</strong></div>
-                                <div><span style="color: #64748b;">CIN:</span> <span style="font-family: monospace;">{$cin}</span></div>
                                 <div><span style="color: #64748b;">Helpline:</span> {$phone}</div>
                                 <div><span style="color: #64748b;">Email:</span> {$email}</div>
                             </div>
@@ -767,7 +793,7 @@ class InvoiceController extends Controller
                                             {$logoImgTag}
                                         </td>
                                         <td style="vertical-align: middle; padding-left: 8px; font-size: 8px; color: #475569; line-height: 1.35;">
-                                            <strong style="color: #15803d; font-size: 9.5px; display: block; margin-bottom: 2px;">Ayush Green Energy</strong>
+                                            <strong style="color: #15803d; font-size: 9.5px; display: block; margin-bottom: 2px;">{$manufacturerName}</strong>
                                             Manufacturer of Genuine DEF &bull; ISO 22241 &amp; BIS Certified AUS 32 Fleet Solution
                                         </td>
                                     </tr>
@@ -825,6 +851,7 @@ class InvoiceController extends Controller
                         </td>
                     </tr>
                 </table>
+                {$footerBannerHtml}
             </td>
         </tr>
     </table>

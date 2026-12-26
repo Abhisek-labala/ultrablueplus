@@ -26,7 +26,8 @@ import {
   Database,
   MapPin,
   X,
-  CreditCard
+  CreditCard,
+  Settings
 } from 'lucide-react';
 import { Logo } from '../ui/Logo';
 import { COMPANY_INFO } from '../../config/companyInfo';
@@ -99,7 +100,8 @@ export const AppSidebar = ({
           { id: 'admin_inventory', label: 'Inventory & Refills', icon: Warehouse, badge: 'Multi-Depot' },
           { id: 'admin_sales', label: 'Sales & POS Invoices', icon: ShoppingCart },
           { id: 'admin_inquiries', label: 'Customer Enquiries', icon: MessageSquare, badge: 'Leads' },
-          { id: 'admin_reports', label: 'Reports & Analytics', icon: BarChart3 }
+          { id: 'admin_reports', label: 'Reports & Analytics', icon: BarChart3 },
+          { id: 'admin_settings', label: 'Company & GST Settings', icon: Settings }
         ];
     }
   };

@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\GstController;
 use App\Http\Controllers\Api\ShiftReconciliationController;
 use App\Http\Controllers\Api\VendorController;
 use App\Http\Controllers\Api\VendorEntryController;
+use App\Http\Controllers\Api\SettingsController;
 
 /*
 |--------------------------------------------------------------------------
@@ -96,6 +97,8 @@ Route::delete('/territories/{id}', [TerritoryController::class, 'destroy']);
 // Operator Management
 Route::get('/operators', [OperatorController::class, 'index']);
 Route::post('/operators', [OperatorController::class, 'store']);
+Route::put('/operators/{id}', [OperatorController::class, 'update']);
+Route::patch('/operators/{id}', [OperatorController::class, 'update']);
 Route::patch('/operators/{id}/status', [OperatorController::class, 'updateStatus']);
 Route::patch('/operators/{id}/location', [OperatorController::class, 'updateLocation']);
 Route::post('/operators/{id}/reset-pin', [OperatorController::class, 'resetPin']);
@@ -121,4 +124,9 @@ Route::post('/enquiries/{id}/reject', [EnquiryController::class, 'reject']);
 
 // Aggregated Analytics & Reports
 Route::get('/reports/summary', [ReportController::class, 'summary']);
+
+// Company, GST, CIN & Invoice Settings (Admin Configurable, Readable by Web & Mobile)
+Route::get('/settings/company', [SettingsController::class, 'getCompany']);
+Route::put('/settings/company', [SettingsController::class, 'updateCompany']);
+Route::post('/settings/company', [SettingsController::class, 'updateCompany']);
 

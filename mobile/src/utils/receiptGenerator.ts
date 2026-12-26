@@ -1,8 +1,18 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Alert, Linking } from 'react-native';
-import { COMPANY_INFO, numberToWords } from '../config/companyInfo';
+import { COMPANY_INFO, numberToWords, updateCompanyInfoCache } from '../config/companyInfo';
+import { SettingsAPI } from '../api';
 import { BRAND_LOGO_DATA_URI, COMPANY_LOGO_DATA_URI } from './receiptLogos';
+
+const syncCompanyInfo = async () => {
+  try {
+    const data = await SettingsAPI.getCompany();
+    if (data) updateCompanyInfoCache(data);
+  } catch {
+    // Fallback cleanly to cached/default COMPANY_INFO when offline
+  }
+};
 
 interface ReceiptLogos {
   brandLogoUri: string;
@@ -60,7 +70,7 @@ export const generateReceiptHtml = (
           <strong style="color: #0F172A; font-size: 10.5px;">${item.name}</strong>
           ${batchVal ? `<div style="font-size: 9px; color: #0284C7; font-weight: 600;">Batch No: ${batchVal}</div>` : ''}
         </td>
-        <td style="padding: 5px 7px; text-align: center; font-family: monospace; font-size: 10px; font-weight: 600; vertical-align: top; white-space: nowrap;">${item.hsn || '31021000'}</td>
+        <td style="padding: 5px 7px; text-align: center; font-family: monospace; font-size: 10px; font-weight: 600; vertical-align: top; white-space: nowrap;">${item.hsn || COMPANY_INFO.defaultHsn || '31021000'}</td>
         <td style="padding: 5px 7px; text-align: center; font-weight: 800; color: #0369A1; font-size: 10.5px; vertical-align: top; white-space: nowrap;">${qty}</td>
         <td style="padding: 5px 7px; text-align: right; font-size: 10px; vertical-align: top; white-space: nowrap;">₹ ${item.unitPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
         <td style="padding: 5px 7px; text-align: right; font-weight: 800; font-size: 10.5px; vertical-align: top; white-space: nowrap;">₹ ${item.total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
@@ -70,6 +80,9 @@ export const generateReceiptHtml = (
     )
     .join('');
 
+  const defaultHalfGst = (Number(COMPANY_INFO.defaultGstRate) || 18) / 2;
+  const cgstPercent = data.taxable > 0 ? Math.round((data.cgst / data.taxable) * 1000) / 10 : defaultHalfGst;
+  const sgstPercent = data.taxable > 0 ? Math.round((data.sgst / data.taxable) * 1000) / 10 : defaultHalfGst;
   const amountInWords = numberToWords(data.grandTotal);
   const rawBreakdownTotal = data.taxable + data.cgst + data.sgst;
   const roundOffDiff = Math.round((data.grandTotal - rawBreakdownTotal) * 100) / 100;
@@ -282,7 +295,6 @@ export const generateReceiptHtml = (
             </div>
             <div class="statutory-box" style="border-radius: 8px; padding: 10px 14px; min-width: 210px;">
               <div><span style="color: #64748B;">GSTIN:</span> <strong style="font-family: monospace; color: #0056D2; font-size: 12px;">${COMPANY_INFO.gstin}</strong></div>
-              <div><span style="color: #64748B;">CIN:</span> <span style="font-family: monospace; font-weight: 600;">${COMPANY_INFO.cin}</span></div>
               <div style="color: #64748B; font-size: 10px; margin-top: 4px;">Helpline: ${COMPANY_INFO.supportPhone}</div>
               <div style="color: #64748B; font-size: 10px;">Email: ${COMPANY_INFO.email}</div>
             </div>
@@ -405,11 +417,11 @@ export const generateReceiptHtml = (
                   <td style="text-align: right;"><strong>₹ ${data.taxable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
                 </tr>
                 <tr>
-                  <td style="color: #64748B; padding: 2px 0;">Central GST (CGST @ 9%):</td>
+                  <td style="color: #64748B; padding: 2px 0;">Central GST (CGST @ ${cgstPercent}%):</td>
                   <td style="text-align: right;"><strong>₹ ${data.cgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
                 </tr>
                 <tr>
-                  <td style="color: #64748B; padding: 2px 0;">State GST (SGST @ 9%):</td>
+                  <td style="color: #64748B; padding: 2px 0;">State GST (SGST @ ${sgstPercent}%):</td>
                   <td style="text-align: right;"><strong>₹ ${data.sgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
                 </tr>
                 ${roundOffRow}
@@ -436,6 +448,11 @@ export const generateReceiptHtml = (
               </div>
             </div>
           </div>
+
+          ${COMPANY_INFO.invoiceFooterImage ? `
+          <div style="margin-top: 10px; border-top: 1px dashed #CBD5E1; padding-top: 8px; text-align: center;">
+            <img src="${COMPANY_INFO.invoiceFooterImage}" alt="Promotional Banner" style="width: 100%; max-height: 95px; object-fit: contain; border-radius: 6px; display: block; margin: 0 auto;" />
+          </div>` : ''}
         </div>
       </body>
     </html>
@@ -497,6 +514,7 @@ export const generateWhatsAppText = (data: InvoiceReceiptData): string => {
 
 export const printReceiptDirect = async (data: InvoiceReceiptData): Promise<void> => {
   try {
+    await syncCompanyInfo();
     const logos = await resolveLogoDataUris();
     const html = generateReceiptHtml(data, logos);
     await Print.printAsync({ html });
@@ -507,6 +525,7 @@ export const printReceiptDirect = async (data: InvoiceReceiptData): Promise<void
 
 export const printOrShareReceipt = async (data: InvoiceReceiptData): Promise<void> => {
   try {
+    await syncCompanyInfo();
     const logos = await resolveLogoDataUris();
     const html = generateReceiptHtml(data, logos);
     const { uri } = await Print.printToFileAsync({ html });
@@ -527,6 +546,7 @@ export const printOrShareReceipt = async (data: InvoiceReceiptData): Promise<voi
 };
 
 export const shareViaWhatsAppDirect = async (data: InvoiceReceiptData): Promise<void> => {
+  await syncCompanyInfo();
   const text = generateWhatsAppText(data);
   const cleanPhone = (data.customerPhone || '').replace(/\D/g, '');
   const targetPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;

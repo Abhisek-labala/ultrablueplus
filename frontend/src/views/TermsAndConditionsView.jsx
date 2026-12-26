@@ -248,7 +248,7 @@ export function TermsAndConditionsView({ onBack }) {
                 For questions regarding these Terms &amp; Conditions, commercial supply, or account compliance, contact:
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '14px', color: colors.text }}>
-                <div><strong>{COMPANY_INFO.name}</strong> (GSTIN: {COMPANY_INFO.gstin} &bull; CIN: {COMPANY_INFO.cin})</div>
+                <div><strong>{COMPANY_INFO.name}</strong> (GSTIN: {COMPANY_INFO.gstin})</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: colors.body }}>
                   <MapPin size={15} color={colors.accent} /> {COMPANY_INFO.plantAddress}
                 </div>
