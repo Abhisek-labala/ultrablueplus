@@ -529,7 +529,11 @@ a:hover {
   }
 
   .invoice-promo-banner img {
-    max-height: 88px !important;
+    width: auto !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: 140px !important;
+    object-fit: contain !important;
   }
 
   .invoice-items-table thead {

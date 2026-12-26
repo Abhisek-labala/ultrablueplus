@@ -332,7 +332,11 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
           promoBanner.style.paddingTop = '6px';
           const img = promoBanner.querySelector('img');
           if (img) {
-            img.style.maxHeight = '88px';
+            img.style.width = 'auto';
+            img.style.maxWidth = '100%';
+            img.style.height = 'auto';
+            img.style.maxHeight = '140px';
+            img.style.objectFit = 'contain';
           }
         }
         // Hide print-only spacer in PDF clone (we render explicit footer per PDF page)
@@ -665,7 +669,11 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                 padding-top: 6px !important;
               }
               .invoice-promo-banner img {
-                max-height: 88px !important;
+                width: auto !important;
+                max-width: 100% !important;
+                height: auto !important;
+                max-height: 140px !important;
+                object-fit: contain !important;
               }
               table {
                 border-collapse: collapse;
@@ -1090,10 +1098,11 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                         alt="Promotional Banner"
                         crossOrigin="anonymous"
                         style={{
-                          width: '100%',
-                          aspectRatio: '1200 / 220',
-                          maxHeight: '120px',
-                          objectFit: 'cover',
+                          width: 'auto',
+                          maxWidth: '100%',
+                          height: 'auto',
+                          maxHeight: '140px',
+                          objectFit: 'contain',
                           borderRadius: '6px',
                           display: 'block',
                           margin: '0 auto'
