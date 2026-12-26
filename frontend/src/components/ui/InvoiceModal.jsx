@@ -77,7 +77,10 @@ export const generateWhatsAppInvoiceMessage = ({
   vehicleDisplay,
   paymentDisplay,
   customerNameDisplay,
-  customerPhoneDisplay
+  customerPhoneDisplay,
+  customerGstinDisplay,
+  customerAddressDisplay,
+  shippingAddressDisplay
 }) => {
   const items = invoice?.items || [];
   let itemsFormatted = '';
@@ -113,6 +116,15 @@ export const generateWhatsAppInvoiceMessage = ({
 
   if (customerPhoneDisplay) {
     lines.push(`*Mobile / Phone:* ${customerPhoneDisplay}`);
+  }
+  if (customerGstinDisplay) {
+    lines.push(`*Customer GSTIN:* ${customerGstinDisplay}`);
+  }
+  if (customerAddressDisplay) {
+    lines.push(`*Billing Address:* ${customerAddressDisplay}`);
+  }
+  if (shippingAddressDisplay) {
+    lines.push(`*Shipping Address:* ${shippingAddressDisplay}`);
   }
   if (vehicleDisplay) {
     lines.push(`*Vehicle Reg No:* ${vehicleDisplay}`);
@@ -192,6 +204,9 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
   const paymentDisplay = invoice.paymentMethod || invoice.payment_method || '';
   const customerNameDisplay = invoice.customerName || invoice.customer_name || 'Valued Customer';
   const customerPhoneDisplay = invoice.customerPhone || invoice.customer_phone || invoice.phone || invoice.mobile || '';
+  const customerGstinDisplay = invoice.customerGstin || invoice.customer_gstin || '';
+  const customerAddressDisplay = invoice.customerAddress || invoice.customer_address || '';
+  const shippingAddressDisplay = invoice.shippingAddress || invoice.shipping_address || '';
 
   // Share complete formatted invoice summary to customer via WhatsApp
   const handleShareWhatsApp = () => {
@@ -213,7 +228,10 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
       vehicleDisplay,
       paymentDisplay,
       customerNameDisplay,
-      customerPhoneDisplay
+      customerPhoneDisplay,
+      customerGstinDisplay,
+      customerAddressDisplay,
+      shippingAddressDisplay
     });
 
     // Copy formatted invoice text to clipboard for quick paste or backup
@@ -278,6 +296,13 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
         node.style.fontSize = '10.5px';
         node.style.lineHeight = '1.35';
 
+        const logoCenterRow = node.querySelector('.invoice-logo-center-row');
+        if (logoCenterRow) {
+          logoCenterRow.style.display = 'flex';
+          logoCenterRow.style.justifyContent = 'center';
+          logoCenterRow.style.alignItems = 'center';
+          logoCenterRow.style.paddingBottom = '6px';
+        }
         const headerRow = node.querySelector('.invoice-header-row');
         if (headerRow) {
           headerRow.style.display = 'flex';
@@ -329,7 +354,12 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
         const promoBanner = node.querySelector('.invoice-promo-banner');
         if (promoBanner) {
           promoBanner.style.marginTop = '8px';
-          promoBanner.style.paddingTop = '6px';
+          promoBanner.style.paddingTop = '8px';
+          promoBanner.style.flex = '1';
+          promoBanner.style.display = 'flex';
+          promoBanner.style.alignItems = 'center';
+          promoBanner.style.justifyContent = 'center';
+          promoBanner.style.width = '100%';
           const img = promoBanner.querySelector('img');
           if (img) {
             img.style.width = 'auto';
@@ -603,6 +633,9 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                 padding: 0 !important;
                 box-shadow: none !important;
                 width: 100% !important;
+                min-height: calc(100vh - 30px) !important;
+                display: flex !important;
+                flex-direction: column !important;
                 font-size: 10.5px !important;
                 line-height: 1.35 !important;
               }
@@ -624,6 +657,12 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                 padding: 3px 8px !important;
                 margin-bottom: 6px !important;
                 font-size: 9.5px !important;
+              }
+              .invoice-logo-center-row {
+                display: flex !important;
+                justify-content: center !important;
+                align-items: center !important;
+                padding-bottom: 6px !important;
               }
               .invoice-header-row {
                 display: flex !important;
@@ -666,7 +705,12 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
               }
               .invoice-promo-banner {
                 margin-top: 8px !important;
-                padding-top: 6px !important;
+                padding-top: 8px !important;
+                flex: 1 !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                width: 100% !important;
               }
               .invoice-promo-banner img {
                 width: auto !important;
@@ -802,20 +846,20 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
             <thead className="invoice-print-thead">
               <tr>
                 <td style={{ padding: 0 }}>
-                  {/* Header with Official Logo & Company Tax Profile */}
+                  {/* Centered Brand Logo */}
+                  <div className="invoice-logo-center-row" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', paddingBottom: '10px' }}>
+                    <Logo size="large" variant="light" subtitle={true} />
+                  </div>
+
+                  {/* Header with Company Tax Profile & Statutory Details */}
                   <div className="invoice-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0056D2', paddingBottom: '14px', marginBottom: '12px', flexWrap: 'wrap', gap: '12px' }}>
-                    {/* Brand Logo & Name */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <div style={{ transform: 'scale(1.05)', transformOrigin: 'left top' }}>
-                        <Logo size="small" variant="light" subtitle={true} />
-                      </div>
-                      <div style={{ marginTop: '8px' }}>
-                        <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 900, color: '#0056D2', letterSpacing: '-0.01em' }}>
-                          {companyData.name}
-                        </h2>
-                        <div style={{ fontSize: '11px', color: '#475569', maxWidth: '340px', marginTop: '2px' }}>
-                          {companyData.plantAddress}
-                        </div>
+                    {/* Company Name & Address */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 900, color: '#15803D', letterSpacing: '-0.01em' }}>
+                        {companyData.name}
+                      </h2>
+                      <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#1E293B', maxWidth: '360px', marginTop: '2px' }}>
+                        {companyData.plantAddress}
                       </div>
                     </div>
 
@@ -926,6 +970,24 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                             <tr>
                               <td style={{ color: '#64748B', padding: '2px 0' }}>Mobile / Phone:</td>
                               <td><strong>{customerPhoneDisplay}</strong></td>
+                            </tr>
+                          )}
+                          {customerGstinDisplay && (
+                            <tr>
+                              <td style={{ color: '#64748B', padding: '2px 0' }}>GSTIN:</td>
+                              <td><strong style={{ fontFamily: 'monospace', color: '#0056D2' }}>{customerGstinDisplay}</strong></td>
+                            </tr>
+                          )}
+                          {customerAddressDisplay && (
+                            <tr>
+                              <td style={{ color: '#64748B', padding: '2px 0', verticalAlign: 'top' }}>Billing Address:</td>
+                              <td><strong style={{ color: '#0F172A', whiteSpace: 'pre-line' }}>{customerAddressDisplay}</strong></td>
+                            </tr>
+                          )}
+                          {shippingAddressDisplay && (
+                            <tr>
+                              <td style={{ color: '#64748B', padding: '2px 0', verticalAlign: 'top' }}>Shipping Address:</td>
+                              <td><strong style={{ color: '#0F172A', whiteSpace: 'pre-line' }}>{shippingAddressDisplay}</strong></td>
                             </tr>
                           )}
                           {paymentDisplay && (
@@ -1090,26 +1152,6 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                     </div>
                   </div>
 
-                  {/* Admin-Configured Invoice Footer Advertisement Banner */}
-                  {COMPANY_INFO.invoiceFooterImage && (
-                    <div className="invoice-promo-banner" style={{ marginTop: '14px', borderTop: '1px dashed #CBD5E1', paddingTop: '10px', textAlign: 'center', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
-                      <img
-                        src={COMPANY_INFO.invoiceFooterImage}
-                        alt="Promotional Banner"
-                        crossOrigin="anonymous"
-                        style={{
-                          width: 'auto',
-                          maxWidth: '100%',
-                          height: 'auto',
-                          maxHeight: '140px',
-                          objectFit: 'contain',
-                          borderRadius: '6px',
-                          display: 'block',
-                          margin: '0 auto'
-                        }}
-                      />
-                    </div>
-                  )}
                 </td>
               </tr>
             </tbody>
@@ -1123,6 +1165,27 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
               </tr>
             </tfoot>
           </table>
+
+          {/* Admin-Configured Invoice Footer Advertisement Banner (centered in remaining page area) */}
+          {COMPANY_INFO.invoiceFooterImage && (
+            <div className="invoice-promo-banner" style={{ marginTop: '14px', borderTop: '1px dashed #CBD5E1', paddingTop: '10px', display: 'flex', justifyContent: 'center', alignItems: 'center', textAlign: 'center', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+              <img
+                src={COMPANY_INFO.invoiceFooterImage}
+                alt="Promotional Banner"
+                crossOrigin="anonymous"
+                style={{
+                  width: 'auto',
+                  maxWidth: '100%',
+                  height: 'auto',
+                  maxHeight: '140px',
+                  objectFit: 'contain',
+                  borderRadius: '6px',
+                  display: 'block',
+                  margin: '0 auto'
+                }}
+              />
+            </div>
+          )}
 
           {/* FIXED EVERY-PAGE PRINT FOOTER (hidden on screen, pinned to bottom of every printed page) */}
           <div className="invoice-print-page-footer" style={{ display: 'none' }}>

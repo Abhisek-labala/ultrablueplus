@@ -20,11 +20,8 @@ import { Colors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
 import { OperatorAPI, ProductAPI, PromotionAPI, DistributorAPI, Product, Promotion, DistributorOrder } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import {
-  printOrShareReceipt,
-  shareViaWhatsAppDirect,
-  InvoiceReceiptData,
-} from '../../utils/receiptGenerator';
+import { InvoiceReceiptData } from '../../utils/receiptGenerator';
+import { InvoiceModal } from '../../components/InvoiceModal';
 
 interface CartItem {
   product: Product;
@@ -73,6 +70,13 @@ export const PosBillingScreen = () => {
   // Customer & Payment fields
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerGstin, setCustomerGstin] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
+  const [shippingAddress, setShippingAddress] = useState('');
+  const [sameAsBillingAddress, setSameAsBillingAddress] = useState(false);
+  const [isGstSearching, setIsGstSearching] = useState(false);
+  const [gstSearchResult, setGstSearchResult] = useState<any>(null);
+  const [gstSearchError, setGstSearchError] = useState('');
   const [vehicleNo, setVehicleNo] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMode>('UPI');
   const [paymentRef, setPaymentRef] = useState('');
@@ -203,6 +207,12 @@ export const PosBillingScreen = () => {
     setSelectedB2BOrder(order);
     setCustomerName(order.distributor_company || order.distributor_name || '');
     setCustomerPhone(order.distributor_phone || '');
+    setCustomerGstin(order.distributor_gstin || '');
+    setCustomerAddress(order.distributor_address || '');
+    setShippingAddress(order.distributor_address || '');
+    setSameAsBillingAddress(Boolean(order.distributor_address));
+    setGstSearchResult(null);
+    setGstSearchError('');
     setVehicleNo('');
     setPaymentMethod('Credit');
     setPaymentRef('');
@@ -241,9 +251,76 @@ export const PosBillingScreen = () => {
     setCartItems([]);
     setCustomerName('');
     setCustomerPhone('');
+    setCustomerGstin('');
+    setCustomerAddress('');
+    setShippingAddress('');
+    setSameAsBillingAddress(false);
+    setGstSearchResult(null);
+    setGstSearchError('');
     setVehicleNo('');
     setPaymentMethod('UPI');
     setPaymentRef('');
+  };
+
+  const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i;
+
+  const handleGstLookup = async (gstinToQuery?: string) => {
+    const rawGstin = String(gstinToQuery ?? customerGstin ?? '').trim().toUpperCase();
+    if (!rawGstin || rawGstin.length !== 15 || !GSTIN_REGEX.test(rawGstin)) {
+      const msg = 'GSTIN must be 15 valid characters (e.g. 21AABCU9603R1ZM).';
+      setGstSearchError(msg);
+      setGstSearchResult(null);
+      return;
+    }
+
+    setGstSearchError('');
+    setIsGstSearching(true);
+    try {
+      const res = await DistributorAPI.verifyGst(rawGstin);
+      if (res && res.success) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setGstSearchResult(res);
+        setGstSearchError('');
+
+        const autoName =
+          res.data?.trade_name ||
+          res.data?.legal_name ||
+          res.data?.company_name ||
+          res.distributor?.company_name ||
+          '';
+        const autoPhoneRaw =
+          res.distributor?.phone ||
+          res.data?.phone ||
+          res.data?.mobile ||
+          '';
+        const autoAddress =
+          res.data?.address ||
+          res.distributor?.address ||
+          '';
+
+        if (autoName) setCustomerName(autoName);
+        if (autoPhoneRaw) {
+          const digits = String(autoPhoneRaw).replace(/\D/g, '');
+          const clean10 = digits.length >= 10 ? digits.slice(-10) : digits;
+          setCustomerPhone(clean10);
+        }
+        if (autoAddress) {
+          setCustomerAddress(autoAddress);
+          if (sameAsBillingAddress) {
+            setShippingAddress(autoAddress);
+          }
+        }
+      } else {
+        setGstSearchResult(null);
+        setGstSearchError(res?.message || 'GST verification failed.');
+      }
+    } catch (err: any) {
+      setGstSearchResult(null);
+      const msg = err.response?.data?.message || err.message || 'GST verification failed.';
+      setGstSearchError(msg);
+    } finally {
+      setIsGstSearching(false);
+    }
   };
 
   const getBatchForSku = (sku: string): string => {
@@ -461,6 +538,16 @@ export const PosBillingScreen = () => {
       finalPhone = `+91${normalized10}`;
     }
 
+    const trimmedGstin = customerGstin.trim().toUpperCase();
+    if (trimmedGstin.length > 0 && !GSTIN_REGEX.test(trimmedGstin)) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        'Invalid GSTIN',
+        'Please enter a valid 15-character GSTIN (e.g. 21AABCU9603R1ZM), or leave it blank.'
+      );
+      return;
+    }
+
     if (paymentMethod === 'Bank Transfer' && !paymentRef.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert('UTR Required', 'Please enter the Bank UTR / IMPS Reference Number.');
@@ -482,6 +569,9 @@ export const PosBillingScreen = () => {
       const payload = {
         customer_name: customerName.trim() || 'Counter Customer',
         customer_phone: finalPhone,
+        customer_gstin: trimmedGstin || null,
+        customer_address: customerAddress.trim() || null,
+        shipping_address: shippingAddress.trim() || null,
         vehicle_number: vehicleNo.trim()
           ? vehicleNo.trim().toUpperCase().replace(/\s+/g, '-')
           : 'Direct Counter Sale',
@@ -525,6 +615,9 @@ export const PosBillingScreen = () => {
         }),
         customerName: payload.customer_name,
         customerPhone: payload.customer_phone,
+        customerGstin: payload.customer_gstin || undefined,
+        customerAddress: payload.customer_address || undefined,
+        shippingAddress: payload.shipping_address || undefined,
         vehicleNumber: payload.vehicle_number,
         operatorName: user?.name || 'Duty Operator',
         depotLocation: depotName,
@@ -551,6 +644,12 @@ export const PosBillingScreen = () => {
       setIsSuccessModalOpen(true);
 
       setCustomerPhone('');
+      setCustomerGstin('');
+      setCustomerAddress('');
+      setShippingAddress('');
+      setSameAsBillingAddress(false);
+      setGstSearchResult(null);
+      setGstSearchError('');
       setVehicleNo('');
       setCustomerName('');
       setCartItems([]);
@@ -974,6 +1073,74 @@ export const PosBillingScreen = () => {
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>3. Customer</Text>
 
+          {/* Optional Customer GSTIN with DB / API Auto-Fetch */}
+          <View style={styles.gstBlock}>
+            <View style={styles.gstLabelRow}>
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                Customer GSTIN (Optional)
+              </Text>
+              {isGstSearching && (
+                <Text style={[styles.gstStatusText, { color: colors.accent }]}>Fetching GST...</Text>
+              )}
+              {!isGstSearching && gstSearchResult && (
+                <Text style={[styles.gstStatusText, { color: '#16A34A' }]}>
+                  ✓ {gstSearchResult.source === 'database' ? 'Found in DB' : 'Verified'}
+                </Text>
+              )}
+            </View>
+            <View style={styles.gstInputRow}>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    flex: 1,
+                    backgroundColor: colors.background,
+                    borderColor: gstSearchError ? colors.danger : colors.border,
+                    color: colors.text,
+                    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+                  },
+                ]}
+                placeholder="15-char GSTIN (optional)"
+                placeholderTextColor={colors.textMuted}
+                value={customerGstin}
+                maxLength={15}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                onChangeText={(text) => {
+                  const val = text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15);
+                  setCustomerGstin(val);
+                  setGstSearchError('');
+                  if (val.length === 15 && GSTIN_REGEX.test(val)) {
+                    handleGstLookup(val);
+                  } else if (val.length < 15) {
+                    setGstSearchResult(null);
+                  }
+                }}
+              />
+              <TouchableOpacity
+                style={[
+                  styles.gstFetchBtn,
+                  (isGstSearching || customerGstin.trim().length < 15) && { opacity: 0.5 },
+                ]}
+                disabled={isGstSearching || customerGstin.trim().length < 15}
+                onPress={() => handleGstLookup(customerGstin)}
+                activeOpacity={0.85}
+              >
+                {isGstSearching ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Ionicons name="search" size={14} color="#FFFFFF" />
+                    <Text style={styles.gstFetchBtnText}>Fetch</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+            {!!gstSearchError && (
+              <Text style={[styles.gstErrText, { color: colors.danger }]}>{gstSearchError}</Text>
+            )}
+          </View>
+
           <View style={[styles.phoneRow, { backgroundColor: colors.background, borderColor: colors.border }]}>
             <Text style={styles.countryCode}>+91</Text>
             <TextInput
@@ -1004,6 +1171,68 @@ export const PosBillingScreen = () => {
               onChangeText={setCustomerName}
             />
           </View>
+
+          {/* Optional Billing Address & Shipping Address Textareas */}
+          <TextInput
+            style={[
+              styles.textarea,
+              { backgroundColor: colors.background, borderColor: colors.border, color: colors.text },
+            ]}
+            placeholder="Billing Address (Optional — auto-filled from GST if available)"
+            placeholderTextColor={colors.textMuted}
+            value={customerAddress}
+            onChangeText={(val) => {
+              setCustomerAddress(val);
+              if (sameAsBillingAddress) {
+                setShippingAddress(val);
+              }
+            }}
+            multiline
+            numberOfLines={2}
+            textAlignVertical="top"
+          />
+
+          <View style={styles.shippingHeaderRow}>
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+              Shipping Address (Optional)
+            </Text>
+            <TouchableOpacity
+              style={styles.sameAddrToggle}
+              onPress={() => {
+                const next = !sameAsBillingAddress;
+                setSameAsBillingAddress(next);
+                if (next) {
+                  setShippingAddress(customerAddress);
+                }
+              }}
+              activeOpacity={0.75}
+            >
+              <Ionicons
+                name={sameAsBillingAddress ? 'checkbox' : 'square-outline'}
+                size={16}
+                color={sameAsBillingAddress ? colors.accent : colors.textSecondary}
+              />
+              <Text style={[styles.sameAddrText, { color: colors.accent }]}>Same as Address</Text>
+            </TouchableOpacity>
+          </View>
+          <TextInput
+            style={[
+              styles.textarea,
+              { backgroundColor: colors.background, borderColor: colors.border, color: colors.text },
+            ]}
+            placeholder="Delivery / Shipping Address (Optional)"
+            placeholderTextColor={colors.textMuted}
+            value={shippingAddress}
+            onChangeText={(val) => {
+              setShippingAddress(val);
+              if (sameAsBillingAddress && val !== customerAddress) {
+                setSameAsBillingAddress(false);
+              }
+            }}
+            multiline
+            numberOfLines={2}
+            textAlignVertical="top"
+          />
         </View>
 
         {/* 5. All 4 Payment Modes */}
@@ -1120,78 +1349,12 @@ export const PosBillingScreen = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Invoice Success Modal */}
-      <Modal visible={isSuccessModalOpen} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View
-            style={[
-              styles.modalSheet,
-              { backgroundColor: colors.surface, paddingBottom: Math.max(insets.bottom, 16) + 8 },
-            ]}
-          >
-            <View style={[styles.sheetTop, { borderBottomColor: colors.border }]}>
-              <View style={styles.sheetTitleWrap}>
-                <Ionicons name="checkmark-circle" size={26} color={colors.success} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.sheetTitle, { color: colors.text }]}>
-                    Invoice #{generatedInvoice?.invoiceNumber}
-                  </Text>
-                  <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>Tax Invoice Generated</Text>
-                </View>
-              </View>
-              <TouchableOpacity onPress={() => setIsSuccessModalOpen(false)}>
-                <Ionicons name="close" size={24} color={colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={[styles.previewCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
-              <View style={styles.previewRow}>
-                <Text style={[styles.previewLabel, { color: colors.textSecondary }]}>Customer</Text>
-                <Text style={[styles.previewVal, { color: colors.text }]}>
-                  {generatedInvoice?.customerName}
-                  {generatedInvoice?.customerPhone ? ` (${generatedInvoice.customerPhone})` : ''}
-                </Text>
-              </View>
-              {!!generatedInvoice?.vehicleNumber && (
-                <View style={styles.previewRow}>
-                  <Text style={[styles.previewLabel, { color: colors.textSecondary }]}>Vehicle</Text>
-                  <Text style={[styles.previewVal, { color: colors.text }]}>{generatedInvoice?.vehicleNumber}</Text>
-                </View>
-              )}
-              <View style={styles.previewRow}>
-                <Text style={[styles.previewLabel, { color: colors.textSecondary }]}>Total Payable</Text>
-                <Text style={[styles.previewVal, { color: colors.accent, fontWeight: '800' }]}>
-                  ₹{generatedInvoice?.grandTotal.toLocaleString('en-IN')} ({generatedInvoice?.paymentMethod})
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.sheetActions}>
-              <TouchableOpacity
-                style={styles.whatsappBtn}
-                onPress={() => {
-                  if (generatedInvoice) shareViaWhatsAppDirect(generatedInvoice);
-                }}
-              >
-                <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
-                <Text style={styles.actionBtnText}>Share on WhatsApp</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.printBtn}
-                onPress={() => {
-                  if (generatedInvoice) printOrShareReceipt(generatedInvoice);
-                }}
-              >
-                <Ionicons name="download-outline" size={18} color={Colors.accent} />
-                <Text style={[styles.actionBtnText, { color: Colors.accent }]}>
-                  Download / Print PDF
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      {/* Full Visual Tax Invoice Modal (matches web InvoiceModal) */}
+      <InvoiceModal
+        visible={isSuccessModalOpen}
+        onClose={() => setIsSuccessModalOpen(false)}
+        invoice={generatedInvoice}
+      />
 
       {/* Approved B2B Orders Modal */}
       <Modal visible={isB2BModalOpen} animationType="slide" transparent>
@@ -1687,6 +1850,72 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontSize: 14,
     color: Colors.text,
+  },
+  gstBlock: {
+    gap: 5,
+  },
+  gstLabelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  gstStatusText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  gstInputRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  gstFetchBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: Colors.accent,
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+  },
+  gstFetchBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  gstErrText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  textarea: {
+    minHeight: 64,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: Colors.text,
+  },
+  shippingHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  sameAddrToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  sameAddrText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   payGrid: {
     flexDirection: 'row',

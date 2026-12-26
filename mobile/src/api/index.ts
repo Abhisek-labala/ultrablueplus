@@ -44,6 +44,8 @@ export interface DistributorOrder {
   distributor_name: string;
   distributor_company: string;
   distributor_phone: string;
+  distributor_gstin?: string;
+  distributor_address?: string;
   total_estimated_value?: number;
   total_amount?: number;
   status: string;
@@ -74,6 +76,9 @@ export interface Invoice {
   invoice_number: string;
   customer_name: string;
   customer_phone: string;
+  customer_gstin?: string;
+  customer_address?: string;
+  shipping_address?: string;
   vehicle_number?: string;
   operator_name?: string;
   location_name?: string;
@@ -239,6 +244,9 @@ export const OperatorAPI = {
   createInvoice: async (invoiceData: {
     customer_name: string;
     customer_phone: string;
+    customer_gstin?: string | null;
+    customer_address?: string | null;
+    shipping_address?: string | null;
     vehicle_number?: string;
     location_id: string;
     operator_name?: string;

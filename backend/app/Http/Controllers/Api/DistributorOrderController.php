@@ -20,7 +20,9 @@ class DistributorOrderController extends Controller
                 'distributor_orders.*',
                 'distributor_profiles.credit_limit',
                 'distributor_profiles.outstanding_credit',
-                'distributor_profiles.account_status as distributor_status'
+                'distributor_profiles.account_status as distributor_status',
+                'distributor_profiles.gstin as distributor_profile_gstin',
+                'distributor_profiles.address as distributor_address'
             );
 
         if ($request->filled('status')) {

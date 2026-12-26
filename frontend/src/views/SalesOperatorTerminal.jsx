@@ -40,7 +40,8 @@ import {
   ProductAPI,
   PromotionAPI,
   DistributorOrderAPI,
-  DistributorAPI
+  DistributorAPI,
+  GstAPI
 } from '../services/api';
 import { ROLES } from '../config/roles';
 import { toast } from '../context/ToastContext';
@@ -100,6 +101,13 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerGstin, setCustomerGstin] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
+  const [shippingAddress, setShippingAddress] = useState('');
+  const [sameAsBillingAddress, setSameAsBillingAddress] = useState(false);
+  const [isGstSearching, setIsGstSearching] = useState(false);
+  const [gstSearchResult, setGstSearchResult] = useState(null);
+  const [gstSearchError, setGstSearchError] = useState('');
   const [vehicleNo, setVehicleNo] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [partPaymentMethod, setPartPaymentMethod] = useState('UPI');
@@ -195,6 +203,104 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
       return '';
     }
     return 'Enter a valid 10-digit Indian mobile number starting with 6-9 (e.g. 9853675971).';
+  };
+
+  const validateCustomerGstin = (val) => {
+    const clean = String(val || '').trim().toUpperCase();
+    if (!clean) return ''; // Optional
+    if (clean.length !== 15) return 'GSTIN must be 15 characters (e.g. 21AABCU9603R1ZM).';
+    if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(clean)) {
+      return 'Invalid GSTIN format (e.g. 21AABCU9603R1ZM).';
+    }
+    return '';
+  };
+
+  const handleGstLookup = async (gstinToQuery) => {
+    const rawGstin = String(gstinToQuery ?? customerGstin ?? '').trim().toUpperCase();
+    const gstErr = validateCustomerGstin(rawGstin);
+    if (!rawGstin) {
+      setGstSearchError('Please enter a 15-character GSTIN to fetch details.');
+      setGstSearchResult(null);
+      return;
+    }
+    if (gstErr) {
+      setGstSearchError(gstErr);
+      setGstSearchResult(null);
+      return;
+    }
+
+    setGstSearchError('');
+    setIsGstSearching(true);
+    try {
+      const res = await GstAPI.verify(rawGstin);
+      if (res && res.success) {
+        setGstSearchResult(res);
+        setGstSearchError('');
+
+        const autoName =
+          res.data?.trade_name ||
+          res.data?.legal_name ||
+          res.data?.company_name ||
+          res.distributor?.company_name ||
+          '';
+        const autoPhoneRaw =
+          res.distributor?.phone ||
+          res.data?.phone ||
+          res.data?.mobile ||
+          '';
+        const autoAddress =
+          res.data?.address ||
+          res.distributor?.address ||
+          '';
+
+        if (autoName) {
+          setCustomerName(autoName);
+        }
+        if (autoPhoneRaw) {
+          const digits = String(autoPhoneRaw).replace(/\D/g, '');
+          const cleanPhone10 = digits.length >= 10 ? digits.slice(-10) : digits;
+          setCustomerPhone(cleanPhone10);
+        }
+        if (autoAddress) {
+          setCustomerAddress(autoAddress);
+          if (sameAsBillingAddress) {
+            setShippingAddress(autoAddress);
+          }
+        }
+
+        setFieldErrors(prev => ({
+          ...prev,
+          customerGstin: '',
+          customerName: autoName ? '' : prev.customerName,
+          customerPhone: autoPhoneRaw ? '' : prev.customerPhone
+        }));
+
+        if (res.source === 'database') {
+          toast.success(`Found in UltraBlue+ database: ${autoName || rawGstin}`);
+        } else {
+          toast.success(`Verified via GSTIN API: ${autoName || rawGstin}`);
+        }
+      }
+    } catch (err) {
+      setGstSearchResult(null);
+      const errMsg = err.message || 'GSTIN verification failed.';
+      setGstSearchError(errMsg);
+      toast.error(errMsg);
+    } finally {
+      setIsGstSearching(false);
+    }
+  };
+
+  const handleGstinChange = (e) => {
+    const val = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15);
+    setCustomerGstin(val);
+    setGstSearchError('');
+    setFieldErrors(prev => ({ ...prev, customerGstin: val ? validateCustomerGstin(val) : '' }));
+    if (val.length === 15 && !validateCustomerGstin(val)) {
+      handleGstLookup(val);
+    } else if (val.length < 15) {
+      setGstSearchResult(null);
+    }
   };
 
   const validateVehicleNo = (val) => {
@@ -416,6 +522,12 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     setSelectedDistributorOrder(order);
     setCustomerName(order.distributorCompany || order.distributorName || '');
     setCustomerPhone(order.distributorPhone || '');
+    setCustomerGstin(order.distributorGstin || '');
+    setCustomerAddress(order.distributorAddress || '');
+    setShippingAddress(order.distributorAddress || '');
+    setSameAsBillingAddress(Boolean(order.distributorAddress));
+    setGstSearchResult(null);
+    setGstSearchError('');
     setVehicleNo('');
     setPaymentMethod('Credit');
     setB2bPaymentMode('FULL_CREDIT');
@@ -456,6 +568,12 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     setCartItems([]);
     setCustomerName('');
     setCustomerPhone('');
+    setCustomerGstin('');
+    setCustomerAddress('');
+    setShippingAddress('');
+    setSameAsBillingAddress(false);
+    setGstSearchResult(null);
+    setGstSearchError('');
     setVehicleNo('');
     setPaymentRef('');
     setFieldErrors({});
@@ -617,6 +735,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
 
     const nameErr = validateCustomerName(customerName);
     const phoneErr = validateCustomerPhone(customerPhone);
+    const gstinErr = validateCustomerGstin(customerGstin);
     const vehicleErr = validateVehicleNo(vehicleNo);
 
     // UTR validation based on Mode of Payment
@@ -629,11 +748,12 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
       ? ''
       : validatePaymentRef(activeRefMethod, paymentRef);
 
-    if (nameErr || phoneErr || vehicleErr || refErr) {
-      const firstErr = nameErr || phoneErr || vehicleErr || refErr;
+    if (nameErr || phoneErr || gstinErr || vehicleErr || refErr) {
+      const firstErr = nameErr || phoneErr || gstinErr || vehicleErr || refErr;
       setFieldErrors({
         customerName: nameErr,
         customerPhone: phoneErr,
+        customerGstin: gstinErr,
         vehicleNo: vehicleErr,
         paymentRef: refErr
       });
@@ -697,6 +817,9 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
       const result = await SalesAPI.createInvoice({
         customerName: customerName.trim(),
         customerPhone: finalPhone,
+        customerGstin: customerGstin.trim().toUpperCase(),
+        customerAddress: customerAddress.trim(),
+        shippingAddress: shippingAddress.trim(),
         vehicleNo: finalVehicle,
         locationId: selectedLocation,
         operatorName: currentOperatorName,
@@ -718,6 +841,9 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
           id: result.invoice_number,
           customerName: customerName.trim(),
           customerPhone: finalPhone,
+          customerGstin: customerGstin.trim().toUpperCase(),
+          customerAddress: customerAddress.trim(),
+          shippingAddress: shippingAddress.trim(),
           vehicleNo: finalVehicle,
           location: locations.find(l => l.id === selectedLocation)?.name || '',
           operatorName: currentOperatorName,
@@ -755,6 +881,12 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
         setCartItems([]);
         setCustomerName('');
         setCustomerPhone('');
+        setCustomerGstin('');
+        setCustomerAddress('');
+        setShippingAddress('');
+        setSameAsBillingAddress(false);
+        setGstSearchResult(null);
+        setGstSearchError('');
         setVehicleNo('');
         setPaymentRef('');
         handleRemoveDiscount();
@@ -1104,6 +1236,58 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
                   </div>
                 )}
 
+                {/* Optional Customer GSTIN with DB / API Auto-Fetch */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', margin: 0 }}>
+                      Customer GSTIN (Optional — Auto-fills Name, Mobile &amp; Address)
+                    </label>
+                    {isGstSearching && (
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-link)' }}>
+                        Fetching GST details...
+                      </span>
+                    )}
+                    {!isGstSearching && gstSearchResult && (
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#16A34A', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <CheckCircle2 size={13} />
+                        {gstSearchResult.source === 'database' ? 'Verified from Database' : 'Verified via GST API'}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                    <div style={{ flex: 1 }}>
+                      <Input
+                        placeholder="e.g. 21AABCU9603R1ZM (15-char GSTIN, optional)"
+                        value={customerGstin}
+                        onChange={handleGstinChange}
+                        onBlur={() => {
+                          if (customerGstin.trim()) {
+                            const err = validateCustomerGstin(customerGstin);
+                            setFieldErrors(prev => ({ ...prev, customerGstin: err }));
+                            if (!err && !gstSearchResult && !isGstSearching) {
+                              handleGstLookup(customerGstin);
+                            }
+                          }
+                        }}
+                        error={gstSearchError || fieldErrors.customerGstin}
+                        maxLength={15}
+                        style={{ marginBottom: 0, textTransform: 'uppercase', fontFamily: 'monospace' }}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="md"
+                      icon={Search}
+                      disabled={isGstSearching || customerGstin.trim().length < 15}
+                      onClick={() => handleGstLookup(customerGstin)}
+                      style={{ height: '42px', flexShrink: 0 }}
+                    >
+                      {isGstSearching ? 'Fetching...' : 'Fetch GST'}
+                    </Button>
+                  </div>
+                </div>
+
                 {/* Customer Name & Phone */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '12px' }}>
                   <Input
@@ -1126,6 +1310,63 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
                     maxLength={15}
                     style={{ marginBottom: 0 }}
                   />
+                </div>
+
+                {/* Optional Billing Address & Shipping Address */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '12px' }}>
+                  <div className="ub-form-group" style={{ marginBottom: 0 }}>
+                    <label className="ub-label">
+                      <span>Billing Address (Optional)</span>
+                    </label>
+                    <textarea
+                      className="ub-textarea"
+                      rows={2}
+                      placeholder="Customer / Business billing address (auto-filled from GST if available)"
+                      value={customerAddress}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCustomerAddress(val);
+                        if (sameAsBillingAddress) {
+                          setShippingAddress(val);
+                        }
+                      }}
+                      style={{ resize: 'vertical', minHeight: '62px' }}
+                    />
+                  </div>
+                  <div className="ub-form-group" style={{ marginBottom: 0 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', gap: '8px' }}>
+                      <label className="ub-label" style={{ marginBottom: 0 }}>
+                        <span>Shipping Address (Optional)</span>
+                      </label>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: 'var(--text-link)', fontWeight: 600, cursor: 'pointer', margin: 0 }}>
+                        <input
+                          type="checkbox"
+                          checked={sameAsBillingAddress}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setSameAsBillingAddress(checked);
+                            if (checked) {
+                              setShippingAddress(customerAddress);
+                            }
+                          }}
+                        />
+                        Same as Address
+                      </label>
+                    </div>
+                    <textarea
+                      className="ub-textarea"
+                      rows={2}
+                      placeholder="Delivery / Shipping address (optional)"
+                      value={shippingAddress}
+                      onChange={(e) => {
+                        setShippingAddress(e.target.value);
+                        if (sameAsBillingAddress && e.target.value !== customerAddress) {
+                          setSameAsBillingAddress(false);
+                        }
+                      }}
+                      style={{ resize: 'vertical', minHeight: '62px' }}
+                    />
+                  </div>
                 </div>
 
                 {/* Vehicle No & Mode of Payment */}

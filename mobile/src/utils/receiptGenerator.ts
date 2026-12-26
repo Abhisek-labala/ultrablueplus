@@ -1,28 +1,119 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import axios from 'axios';
 import { Alert, Linking } from 'react-native';
 import { COMPANY_INFO, numberToWords, updateCompanyInfoCache } from '../config/companyInfo';
+import { getApiBaseUrl } from '../config/constants';
 import { SettingsAPI } from '../api';
 import { BRAND_LOGO_DATA_URI, COMPANY_LOGO_DATA_URI } from './receiptLogos';
 
-const syncCompanyInfo = async () => {
+export const syncCompanyInfo = async (): Promise<string> => {
   try {
     const data = await SettingsAPI.getCompany();
     if (data) updateCompanyInfoCache(data);
   } catch {
     // Fallback cleanly to cached/default COMPANY_INFO when offline
   }
+  try {
+    const baseUrl = await getApiBaseUrl();
+    return baseUrl.replace(/\/api\/?$/, '');
+  } catch {
+    return '';
+  }
+};
+
+export const resolveInvoiceAssetUrl = (rawUrl: string | undefined, serverOrigin: string): string => {
+  if (!rawUrl || !rawUrl.trim()) return '';
+  const trimmed = rawUrl.trim();
+  if (/^(data:|file:)/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  const cleanOrigin = serverOrigin ? serverOrigin.replace(/\/+$/, '') : '';
+
+  // Rewrite localhost / 127.0.0.1 URLs saved from web admin to the mobile-reachable API server origin
+  const localMatch = trimmed.match(/^https?:\/\/(127\.0\.0\.1|localhost)(?::\d+)?(\/.*)?$/i);
+  if (localMatch) {
+    const pathPart = localMatch[2] || '';
+    return cleanOrigin ? `${cleanOrigin}${pathPart}` : trimmed;
+  }
+
+  if (/^https?:/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  if (!cleanOrigin) return trimmed;
+  return trimmed.startsWith('/') ? `${cleanOrigin}${trimmed}` : `${cleanOrigin}/${trimmed}`;
+};
+
+const imageDataUriCache = new Map<string, string>();
+
+const arrayBufferToBase64 = (buffer: ArrayBuffer): string => {
+  const bytes = new Uint8Array(buffer);
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const chunks: string[] = [];
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i];
+    const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    const triplet = (a << 16) | (b << 8) | c;
+    chunks.push(
+      chars[(triplet >> 18) & 63] +
+        chars[(triplet >> 12) & 63] +
+        (i + 1 < bytes.length ? chars[(triplet >> 6) & 63] : '=') +
+        (i + 2 < bytes.length ? chars[triplet & 63] : '=')
+    );
+  }
+  return chunks.join('');
+};
+
+const inferImageMime = (url: string, headerType?: string): string => {
+  if (headerType && /^image\//i.test(headerType)) {
+    return headerType.split(';')[0].trim();
+  }
+  const clean = url.split('?')[0].toLowerCase();
+  if (clean.endsWith('.png')) return 'image/png';
+  if (clean.endsWith('.jpg') || clean.endsWith('.jpeg')) return 'image/jpeg';
+  if (clean.endsWith('.gif')) return 'image/gif';
+  if (clean.endsWith('.svg')) return 'image/svg+xml';
+  return 'image/webp';
+};
+
+const fetchImageAsDataUri = async (url: string): Promise<string> => {
+  if (!url) return '';
+  if (/^data:/i.test(url)) return url;
+  const cached = imageDataUriCache.get(url);
+  if (cached) return cached;
+  try {
+    const res = await axios.get<ArrayBuffer>(url, {
+      responseType: 'arraybuffer',
+      timeout: 5000,
+    });
+    const rawContentType = res.headers?.['content-type'];
+    const mime = inferImageMime(url, typeof rawContentType === 'string' ? rawContentType : undefined);
+    const dataUri = `data:${mime};base64,${arrayBufferToBase64(res.data)}`;
+    imageDataUriCache.set(url, dataUri);
+    return dataUri;
+  } catch {
+    return url;
+  }
 };
 
 interface ReceiptLogos {
   brandLogoUri: string;
   companyLogoUri: string;
+  footerBannerUri?: string;
 }
 
-const resolveLogoDataUris = async (): Promise<ReceiptLogos> => ({
-  brandLogoUri: BRAND_LOGO_DATA_URI,
-  companyLogoUri: COMPANY_LOGO_DATA_URI,
-});
+const resolveLogoDataUris = async (serverOrigin = ''): Promise<ReceiptLogos> => {
+  const resolvedFooterUrl = resolveInvoiceAssetUrl(COMPANY_INFO.invoiceFooterImage, serverOrigin);
+  const footerBannerUri = resolvedFooterUrl ? await fetchImageAsDataUri(resolvedFooterUrl) : '';
+  return {
+    brandLogoUri: BRAND_LOGO_DATA_URI,
+    companyLogoUri: COMPANY_LOGO_DATA_URI,
+    footerBannerUri,
+  };
+};
 
 export interface InvoiceReceiptItem {
   name: string;
@@ -40,6 +131,9 @@ export interface InvoiceReceiptData {
   date: string;
   customerName: string;
   customerPhone: string;
+  customerGstin?: string;
+  customerAddress?: string;
+  shippingAddress?: string;
   vehicleNumber?: string;
   operatorName?: string;
   depotLocation?: string;
@@ -63,7 +157,8 @@ export const generateReceiptHtml = (
       (item, idx) => {
         const qty = item.qty ?? (item as any).quantity ?? 1;
         const batchVal = item.batchNo || item.batch_number || '';
-        return `
+
+  return `
       <tr style="border-bottom: 1px solid #E2E8F0; background-color: ${idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'}; page-break-inside: avoid;">
         <td style="padding: 5px 7px; color: #64748B; font-size: 10px; vertical-align: top;">${idx + 1}</td>
         <td style="padding: 5px 7px; vertical-align: top;">
@@ -94,6 +189,8 @@ export const generateReceiptHtml = (
          </tr>`
       : '';
 
+  const footerBannerSrc = logos.footerBannerUri || COMPANY_INFO.invoiceFooterImage || '';
+
   return `
     <!DOCTYPE html>
     <html>
@@ -122,11 +219,24 @@ export const generateReceiptHtml = (
           .printable-invoice-container {
             border: 1.5px solid #0056D2;
             border-radius: 6px;
-            padding: 12px 14px;
+            padding: 10px 12px;
             background-color: #FFFFFF;
-            max-width: 800px;
+            width: 100%;
+            max-width: 100%;
+            min-height: 252mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
             margin: 0 auto;
-            page-break-inside: avoid;
+          }
+          .invoice-main-body {
+            flex-shrink: 0;
+          }
+          .invoice-logo-center {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding-bottom: 6px;
           }
           .invoice-header {
             display: flex;
@@ -139,12 +249,13 @@ export const generateReceiptHtml = (
           .brand-title {
             font-size: 18px;
             font-weight: 900;
-            color: #0056D2;
+            color: #15803D;
             letter-spacing: -0.01em;
           }
           .plant-address {
             font-size: 10.5px;
-            color: #475569;
+            font-weight: 600;
+            color: #1E293B;
             max-width: 340px;
             margin-top: 3px;
           }
@@ -278,19 +389,47 @@ export const generateReceiptHtml = (
             color: #64748B;
             page-break-inside: avoid;
           }
+          .promo-banner-area {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 10px;
+            border-top: 1px dashed #CBD5E1;
+            padding-top: 8px;
+            text-align: center;
+            page-break-inside: avoid;
+          }
+          .print-bottom-strip {
+            margin-top: 8px;
+            padding-top: 6px;
+            border-top: 1.5px solid #0056D2;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 8.5px;
+            color: #475569;
+            flex-shrink: 0;
+            page-break-inside: avoid;
+          }
         </style>
       </head>
       <body>
         <div class="printable-invoice-container">
+          <div class="invoice-main-body">
+          <!-- Centered Brand Logo -->
+          <div class="invoice-logo-center">
+            ${
+              logos.brandLogoUri
+                ? `<img src="${logos.brandLogoUri}" alt="${COMPANY_INFO.brandName}" style="height: 58px; width: auto; object-fit: contain; display: block; margin: 0 auto;" />`
+                : `<div class="brand-title" style="color: #0056D2;">${COMPANY_INFO.brandName}</div>`
+            }
+          </div>
+
           <!-- Header -->
           <div class="invoice-header">
             <div>
-              ${
-                logos.brandLogoUri
-                  ? `<img src="${logos.brandLogoUri}" alt="${COMPANY_INFO.brandName}" style="height: 44px; width: auto; object-fit: contain; margin-bottom: 8px; display: block;" />`
-                  : `<div class="brand-title">${COMPANY_INFO.brandName}</div>`
-              }
-              <div class="brand-title" style="font-size: 17px; margin-top: 2px;">${COMPANY_INFO.name}</div>
+              <div class="brand-title" style="font-size: 18px; color: #15803D;">${COMPANY_INFO.name}</div>
               <div class="plant-address">${COMPANY_INFO.plantAddress}</div>
             </div>
             <div class="statutory-box" style="border-radius: 8px; padding: 10px 14px; min-width: 210px;">
@@ -348,8 +487,23 @@ export const generateReceiptHtml = (
                 </tr>` : ''}
                 <tr>
                   <td style="color: #64748B;">Mobile / Phone:</td>
-                  <td><strong>${data.customerPhone}</strong></td>
+                  <td><strong>${data.customerPhone || '—'}</strong></td>
                 </tr>
+                ${data.customerGstin ? `
+                <tr>
+                  <td style="color: #64748B;">GSTIN:</td>
+                  <td><strong style="font-family: monospace; color: #0056D2;">${data.customerGstin.toUpperCase()}</strong></td>
+                </tr>` : ''}
+                ${data.customerAddress ? `
+                <tr>
+                  <td style="color: #64748B;">Billing Address:</td>
+                  <td><strong style="white-space: pre-line;">${data.customerAddress.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</strong></td>
+                </tr>` : ''}
+                ${data.shippingAddress ? `
+                <tr>
+                  <td style="color: #64748B;">Shipping Address:</td>
+                  <td><strong style="white-space: pre-line;">${data.shippingAddress.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</strong></td>
+                </tr>` : ''}
                 <tr>
                   <td style="color: #64748B;">Payment Mode:</td>
                   <td><strong style="color: #059669;">${data.paymentMethod}</strong></td>
@@ -448,11 +602,18 @@ export const generateReceiptHtml = (
               </div>
             </div>
           </div>
+          </div>
 
-          ${COMPANY_INFO.invoiceFooterImage ? `
-          <div style="margin-top: 10px; border-top: 1px dashed #CBD5E1; padding-top: 8px; text-align: center;">
-            <img src="${COMPANY_INFO.invoiceFooterImage}" alt="Promotional Banner" style="width: 100%; max-height: 95px; object-fit: contain; border-radius: 6px; display: block; margin: 0 auto;" />
+          ${footerBannerSrc ? `
+          <div class="promo-banner-area">
+            <img src="${footerBannerSrc}" alt="Promotional Banner" style="width: auto; max-width: 100%; max-height: 120px; object-fit: contain; border-radius: 6px; display: block; margin: 0 auto;" />
           </div>` : ''}
+
+          <div class="print-bottom-strip">
+            <span><strong style="color: #0056D2;">${COMPANY_INFO.name}</strong> &bull; GSTIN: ${COMPANY_INFO.gstin} &bull; ISO 22241 &amp; IS 17042 Certified</span>
+            <span>Subject to Odisha Jurisdiction &bull; E. &amp; O.E.</span>
+            <span style="color: #0056D2; font-weight: 700;">Invoice #${data.invoiceNumber}</span>
+          </div>
         </div>
       </body>
     </html>
@@ -486,7 +647,10 @@ export const generateWhatsAppText = (data: InvoiceReceiptData): string => {
     `*Invoice No:* #${data.invoiceNumber}`,
     `*Date & Time:* ${data.date}`,
     `*Customer Name:* ${data.customerName || 'Valued Customer'}`,
-    `*Mobile:* ${data.customerPhone}`,
+    data.customerPhone ? `*Mobile:* ${data.customerPhone}` : '',
+    data.customerGstin ? `*Customer GSTIN:* ${data.customerGstin.toUpperCase()}` : '',
+    data.customerAddress ? `*Billing Address:* ${data.customerAddress}` : '',
+    data.shippingAddress ? `*Shipping Address:* ${data.shippingAddress}` : '',
     data.vehicleNumber ? `*Vehicle Reg No:* ${data.vehicleNumber.toUpperCase()}` : '',
     data.depotLocation ? `*Depot / Hub:* ${data.depotLocation}` : '',
     data.operatorName ? `*POS Terminal:* ${data.operatorName}` : '',
@@ -512,12 +676,18 @@ export const generateWhatsAppText = (data: InvoiceReceiptData): string => {
     .join('\n');
 };
 
+const A4_PRINT_OPTIONS = {
+  width: 595,
+  height: 842,
+  margins: { top: 14, right: 16, bottom: 14, left: 16 },
+};
+
 export const printReceiptDirect = async (data: InvoiceReceiptData): Promise<void> => {
   try {
-    await syncCompanyInfo();
-    const logos = await resolveLogoDataUris();
+    const serverOrigin = await syncCompanyInfo();
+    const logos = await resolveLogoDataUris(serverOrigin);
     const html = generateReceiptHtml(data, logos);
-    await Print.printAsync({ html });
+    await Print.printAsync({ html, ...A4_PRINT_OPTIONS });
   } catch (error: any) {
     Alert.alert('Printing Error', error?.message || 'Failed to open print dialog');
   }
@@ -525,10 +695,10 @@ export const printReceiptDirect = async (data: InvoiceReceiptData): Promise<void
 
 export const printOrShareReceipt = async (data: InvoiceReceiptData): Promise<void> => {
   try {
-    await syncCompanyInfo();
-    const logos = await resolveLogoDataUris();
+    const serverOrigin = await syncCompanyInfo();
+    const logos = await resolveLogoDataUris(serverOrigin);
     const html = generateReceiptHtml(data, logos);
-    const { uri } = await Print.printToFileAsync({ html });
+    const { uri } = await Print.printToFileAsync({ html, ...A4_PRINT_OPTIONS });
 
     const isAvailable = await Sharing.isAvailableAsync();
     if (isAvailable) {
@@ -538,7 +708,7 @@ export const printOrShareReceipt = async (data: InvoiceReceiptData): Promise<voi
         dialogTitle: `Tax Invoice #${data.invoiceNumber} - ${COMPANY_INFO.brandName}`,
       });
     } else {
-      await Print.printAsync({ html });
+      await Print.printAsync({ html, ...A4_PRINT_OPTIONS });
     }
   } catch (error: any) {
     Alert.alert('Printing Error', error?.message || 'Failed to print or share PDF');

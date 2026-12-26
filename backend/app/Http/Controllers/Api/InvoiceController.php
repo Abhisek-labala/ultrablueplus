@@ -90,6 +90,14 @@ class InvoiceController extends Controller
                 'string',
                 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/'
             ],
+            'customer_gstin' => [
+                'nullable',
+                'string',
+                'max:20',
+                'regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i'
+            ],
+            'customer_address' => 'nullable|string|max:1000',
+            'shipping_address' => 'nullable|string|max:1000',
             'vehicle_number' => [
                 'nullable',
                 'string',
@@ -116,6 +124,7 @@ class InvoiceController extends Controller
             'customer_name.required' => 'Customer / Fleet Name is required.',
             'customer_name.min' => 'Customer / Fleet Name must be at least 3 characters.',
             'customer_phone.regex' => 'Please enter a valid 10-digit Indian mobile number (e.g. 9853675971 or +91 9853675971).',
+            'customer_gstin.regex' => 'Invalid GSTIN format. Must be 15 alphanumeric characters (e.g. 21AABCU9603R1ZM).',
             'vehicle_number.regex' => 'Invalid vehicle registration format (e.g. OD05AX4892 or 22BH1234AA).'
         ]);
 
@@ -310,6 +319,9 @@ class InvoiceController extends Controller
                 'operator_name' => !empty($validated['operator_name']) ? $validated['operator_name'] : null,
                 'customer_name' => $validated['customer_name'],
                 'customer_phone' => $validated['customer_phone'] ?? '',
+                'customer_gstin' => !empty($validated['customer_gstin']) ? strtoupper(trim($validated['customer_gstin'])) : null,
+                'customer_address' => !empty($validated['customer_address']) ? trim($validated['customer_address']) : null,
+                'shipping_address' => !empty($validated['shipping_address']) ? trim($validated['shipping_address']) : null,
                 'distributor_id' => $distId,
                 'distributor_order_id' => $distOrderId,
                 'vehicle_number' => $validated['vehicle_number'],
@@ -485,6 +497,29 @@ class InvoiceController extends Controller
         $sgstPercent = $taxableVal > 0 ? round((floatval($invoice->sgst_amount) / $taxableVal) * 100, 1) : 9;
         $amountInWords = $this->numberToWords(floatval($invoice->grand_total));
 
+        // UltraBlue+ Brand Logo for PDF Header
+        $ultraBlueLogoPath = public_path('images/ultrablue_brand_logo.png');
+        if (!file_exists($ultraBlueLogoPath)) {
+            $ultraBlueLogoPath = base_path('../frontend/public/images/ultrablue_brand_logo.png');
+        }
+        $ultraBlueLogoDataUri = file_exists($ultraBlueLogoPath) ? ('data:image/png;base64,' . base64_encode(file_get_contents($ultraBlueLogoPath))) : '';
+        $ultraBlueLogoImgTag = $ultraBlueLogoDataUri ? "<img src=\"{$ultraBlueLogoDataUri}\" alt=\"UltraBlue+ Diesel Exhaust Fluid\" style=\"height: 52px; width: auto; object-fit: contain;\">" : "";
+
+        // Recipient optional GSTIN & addresses
+        $customerGstinVal = !empty($invoice->customer_gstin) ? htmlspecialchars(strtoupper(trim($invoice->customer_gstin)), ENT_QUOTES, 'UTF-8') : '';
+        $customerAddressVal = !empty($invoice->customer_address) ? nl2br(htmlspecialchars(trim($invoice->customer_address), ENT_QUOTES, 'UTF-8')) : '';
+        $shippingAddressVal = !empty($invoice->shipping_address) ? nl2br(htmlspecialchars(trim($invoice->shipping_address), ENT_QUOTES, 'UTF-8')) : '';
+        $recipientExtraRows = '';
+        if ($customerGstinVal !== '') {
+            $recipientExtraRows .= "<tr><td style=\"color: #64748b;\">GSTIN:</td><td><strong style=\"font-family: monospace; color: #0056D2;\">{$customerGstinVal}</strong></td></tr>";
+        }
+        if ($customerAddressVal !== '') {
+            $recipientExtraRows .= "<tr><td style=\"color: #64748b; vertical-align: top;\">Billing Address:</td><td><strong>{$customerAddressVal}</strong></td></tr>";
+        }
+        if ($shippingAddressVal !== '') {
+            $recipientExtraRows .= "<tr><td style=\"color: #64748b; vertical-align: top;\">Shipping Address:</td><td><strong>{$shippingAddressVal}</strong></td></tr>";
+        }
+
         // Ayush Green Energy Logo for PDF Slip
         $logoPath = public_path('images/ayush_green_energy_logo.jpg');
         if (!file_exists($logoPath)) {
@@ -611,7 +646,7 @@ class InvoiceController extends Controller
         .brand-title {
             font-size: 17px;
             font-weight: bold;
-            color: #0056D2;
+            color: #15803d;
         }
         .sub-brand {
             font-size: 11px;
@@ -620,8 +655,9 @@ class InvoiceController extends Controller
             margin-top: 1px;
         }
         .plant-address {
-            font-size: 9px;
-            color: #475569;
+            font-size: 9.5px;
+            font-weight: 600;
+            color: #1e293b;
             margin-top: 2px;
         }
         .statutory-box {
@@ -707,6 +743,11 @@ class InvoiceController extends Controller
     <table class="wrapper-table">
         <tr>
             <td class="main-cell">
+                <!-- Centered UltraBlue+ Logo -->
+                <div style="text-align: center; padding-bottom: 6px;">
+                    {$ultraBlueLogoImgTag}
+                </div>
+
                 <!-- Official Company Header -->
                 <table style="border-bottom: 2px solid #0056D2; padding-bottom: 8px;">
                     <tr>
@@ -753,6 +794,7 @@ class InvoiceController extends Controller
                                 <tr><td style="color: #64748b; width: 100px;">Customer Name:</td><td><strong style="color: #0f172a;">{$invoice->customer_name}</strong></td></tr>
                                 <tr><td style="color: #64748b;">Vehicle Reg No:</td><td><strong style="color: #0056D2; font-family: monospace;">{$invoice->vehicle_number}</strong></td></tr>
                                 <tr><td style="color: #64748b;">Contact Mobile:</td><td><strong>{$invoice->customer_phone}</strong></td></tr>
+                                {$recipientExtraRows}
                                 <tr><td style="color: #64748b;">Payment Method:</td><td><strong style="color: #059669;">{$invoice->payment_method}</strong></td></tr>
                                 <tr><td style="color: #64748b;">Payment Status:</td><td><strong>{$invoice->payment_status}</strong></td></tr>
                             </table>

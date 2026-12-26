@@ -19,6 +19,7 @@ import {
   shareViaWhatsAppDirect,
   InvoiceReceiptData,
 } from '../../utils/receiptGenerator';
+import { InvoiceModal } from '../../components/InvoiceModal';
 import * as Haptics from 'expo-haptics';
 
 const PAGE_SIZE = 10;
@@ -30,6 +31,7 @@ export const SalesHistoryScreen = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [page, setPage] = useState(1);
+  const [selectedReceipt, setSelectedReceipt] = useState<InvoiceReceiptData | null>(null);
 
   const fetchInvoices = async () => {
     try {
@@ -73,6 +75,9 @@ export const SalesHistoryScreen = () => {
         : 'N/A',
       customerName: inv.customer_name || 'Counter Customer',
       customerPhone: inv.customer_phone || '',
+      customerGstin: inv.customer_gstin || undefined,
+      customerAddress: inv.customer_address || undefined,
+      shippingAddress: inv.shipping_address || undefined,
       vehicleNumber: inv.vehicle_number,
       operatorName: inv.operator_name,
       depotLocation: inv.location_name,
@@ -127,6 +132,7 @@ export const SalesHistoryScreen = () => {
       (i) =>
         i.customer_name?.toLowerCase().includes(q) ||
         i.customer_phone?.toLowerCase().includes(q) ||
+        i.customer_gstin?.toLowerCase().includes(q) ||
         i.vehicle_number?.toLowerCase().includes(q) ||
         i.invoice_number?.toLowerCase().includes(q)
     );
@@ -278,6 +284,7 @@ export const SalesHistoryScreen = () => {
                   <Text style={[styles.subMeta, { color: colors.textSecondary }]} numberOfLines={1}>
                     {item.customer_phone || 'No phone'}
                     {item.vehicle_number ? `  •  ${item.vehicle_number}` : ''}
+                    {item.customer_gstin ? `  •  GST: ${item.customer_gstin}` : ''}
                   </Text>
                 </View>
 
@@ -315,14 +322,26 @@ export const SalesHistoryScreen = () => {
                 </View>
               </View>
 
-              {/* Clear Vyapar-style 3-Button Action Bar: Print | Send | Download */}
+              {/* Clear Vyapar-style Action Bar: View | Print | Send | PDF */}
               <View style={styles.actionsRow}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, styles.printBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setSelectedReceipt(buildReceiptData(item));
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="document-text-outline" size={15} color={colors.accent} />
+                  <Text style={[styles.actionText, { color: colors.accent }]}>View</Text>
+                </TouchableOpacity>
+
                 <TouchableOpacity
                   style={[styles.actionBtn, styles.printBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
                   onPress={() => handlePrint(item)}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="print-outline" size={16} color={colors.primary} />
+                  <Ionicons name="print-outline" size={15} color={colors.primary} />
                   <Text style={[styles.actionText, { color: colors.primary }]}>Print</Text>
                 </TouchableOpacity>
 
@@ -331,7 +350,7 @@ export const SalesHistoryScreen = () => {
                   onPress={() => handleSend(item)}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="logo-whatsapp" size={16} color="#15803D" />
+                  <Ionicons name="logo-whatsapp" size={15} color="#15803D" />
                   <Text style={[styles.actionText, { color: '#15803D' }]}>Send</Text>
                 </TouchableOpacity>
 
@@ -340,13 +359,19 @@ export const SalesHistoryScreen = () => {
                   onPress={() => handleDownload(item)}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="download-outline" size={16} color="#FFFFFF" />
-                  <Text style={[styles.actionText, { color: '#FFFFFF' }]}>Download</Text>
+                  <Ionicons name="download-outline" size={15} color="#FFFFFF" />
+                  <Text style={[styles.actionText, { color: '#FFFFFF' }]}>PDF</Text>
                 </TouchableOpacity>
               </View>
             </View>
           );
         }}
+      />
+
+      <InvoiceModal
+        visible={Boolean(selectedReceipt)}
+        onClose={() => setSelectedReceipt(null)}
+        invoice={selectedReceipt}
       />
     </View>
   );

@@ -11,13 +11,13 @@ class SettingsController extends Controller
     /**
      * Get company, GST, CIN, and invoice settings (DB overrides .env defaults).
      */
-    public function getCompany()
+    public function getCompany(Request $request)
     {
         $settings = CompanySetting::getAllMerged();
 
         return response()->json([
             'success' => true,
-            'data' => $this->formatPayload($settings),
+            'data' => $this->formatPayload($settings, $request->getSchemeAndHttpHost()),
         ]);
     }
 
@@ -130,12 +130,20 @@ class SettingsController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Company, GST & invoice settings saved successfully.',
-            'data' => $this->formatPayload($merged),
+            'data' => $this->formatPayload($merged, $request->getSchemeAndHttpHost()),
         ]);
     }
 
-    private function formatPayload(array $s): array
+    private function formatPayload(array $s, string $requestOrigin = ''): array
     {
+        $footerImage = trim((string) ($s['invoice_footer_image'] ?? ''));
+        if ($footerImage !== '' && $requestOrigin !== '') {
+            if (str_starts_with($footerImage, '/')) {
+                $footerImage = rtrim($requestOrigin, '/') . $footerImage;
+            } elseif (preg_match('#^https?://(127\.0\.0\.1|localhost)(:\d+)?(/.*)$#i', $footerImage, $m)) {
+                $footerImage = rtrim($requestOrigin, '/') . $m[3];
+            }
+        }
         return [
             'name' => $s['name'],
             'brand' => $s['brand'],
@@ -171,8 +179,8 @@ class SettingsController extends Controller
             'is_standard' => $s['is_standard'],
             'bisLicense' => $s['bis_license'],
             'bis_license' => $s['bis_license'],
-            'invoiceFooterImage' => $s['invoice_footer_image'] ?? '',
-            'invoice_footer_image' => $s['invoice_footer_image'] ?? '',
+            'invoiceFooterImage' => $footerImage,
+            'invoice_footer_image' => $footerImage,
             'terms' => $s['terms'],
         ];
     }

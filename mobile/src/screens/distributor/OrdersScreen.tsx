@@ -15,6 +15,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { DistributorAPI, DistributorOrder } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { printOrShareReceipt, InvoiceReceiptData } from '../../utils/receiptGenerator';
+import { InvoiceModal } from '../../components/InvoiceModal';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 
@@ -63,6 +64,8 @@ export const DistributorOrdersScreen = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<OrderStatusFilter>('ALL');
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [activeReceipt, setActiveReceipt] = useState<InvoiceReceiptData | null>(null);
 
   const fetchOrders = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -133,75 +136,94 @@ export const DistributorOrdersScreen = () => {
     return 0;
   };
 
+  const buildOrderReceipt = async (ord: DistributorOrder): Promise<InvoiceReceiptData | null> => {
+    if (!ord.invoice_number) return null;
+    const inv = await DistributorAPI.getInvoiceByNumber(ord.invoice_number);
+    const grandTotal = inv
+      ? parseFloat(String(inv.grand_total ?? inv.total_amount ?? 0)) || getOrderTotal(ord)
+      : getOrderTotal(ord);
+    const subtotal = inv ? parseFloat(String(inv.subtotal ?? grandTotal)) || grandTotal : grandTotal;
+    const discount = inv ? parseFloat(String(inv.discount_amount ?? 0)) || 0 : 0;
+    const taxable = inv
+      ? parseFloat(String(inv.taxable_amount ?? 0)) || Math.round((grandTotal / 1.18) * 100) / 100
+      : Math.round((grandTotal / 1.18) * 100) / 100;
+    const cgst = inv
+      ? parseFloat(String(inv.cgst_amount ?? 0)) || Math.round(((grandTotal - taxable) / 2) * 100) / 100
+      : Math.round(((grandTotal - taxable) / 2) * 100) / 100;
+    const sgst = inv
+      ? parseFloat(String(inv.sgst_amount ?? 0)) || Math.round(((grandTotal - taxable) / 2) * 100) / 100
+      : Math.round(((grandTotal - taxable) / 2) * 100) / 100;
+
+    const itemsSource = inv?.items && inv.items.length > 0
+      ? inv.items.map((i) => {
+          const q = parseInt(String(i.qty ?? i.quantity ?? 1), 10) || 1;
+          const rate = parseFloat(String(i.unit_price ?? 0)) || 0;
+          return {
+            name: i.product_name || i.sku,
+            sku: i.sku,
+            batchNo: i.batch_number || '',
+            hsn: '31021000',
+            qty: q,
+            unitPrice: rate,
+            total: parseFloat(String(i.line_total ?? q * rate)) || 0,
+          };
+        })
+      : (ord.items || []).map((it) => ({
+          name: `${it.product_name}${it.pack_size ? ` (${it.pack_size})` : ''}`,
+          hsn: '31021000',
+          qty: it.quantity || 1,
+          unitPrice: parseFloat(String(it.unit_price ?? 0)) || 0,
+          total: parseFloat(String(it.line_total ?? it.total ?? it.quantity * (it.unit_price || 0))) || 0,
+        }));
+
+    return {
+      invoiceNumber: ord.invoice_number,
+      date: (inv?.created_at || ord.created_at)
+        ? new Date(inv?.created_at || ord.created_at).toLocaleString('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          })
+        : 'N/A',
+      customerName: inv?.customer_name || ord.distributor_company || ord.distributor_name,
+      customerPhone: inv?.customer_phone || ord.distributor_phone,
+      customerGstin: inv?.customer_gstin || ord.distributor_gstin || undefined,
+      customerAddress: inv?.customer_address || ord.distributor_address || undefined,
+      shippingAddress: inv?.shipping_address || undefined,
+      vehicleNumber: inv?.vehicle_number,
+      operatorName: inv?.operator_name,
+      depotLocation: inv?.location_name,
+      paymentMethod: inv?.payment_method || 'B2B',
+      paymentStatus: inv?.payment_status || 'PAID (100% SETTLED)',
+      discount,
+      items: itemsSource,
+      subtotal,
+      taxable,
+      cgst,
+      sgst,
+      grandTotal,
+    };
+  };
+
+  const handleViewInvoice = async (ord: DistributorOrder) => {
+    if (!ord.invoice_number) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setViewingId(String(ord.id));
+    try {
+      const receipt = await buildOrderReceipt(ord);
+      if (receipt) setActiveReceipt(receipt);
+    } finally {
+      setViewingId(null);
+    }
+  };
+
   const handleDownloadInvoice = async (ord: DistributorOrder) => {
     if (!ord.invoice_number) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setDownloadingId(String(ord.id));
     try {
-      const inv = await DistributorAPI.getInvoiceByNumber(ord.invoice_number);
-      const grandTotal = inv
-        ? parseFloat(String(inv.grand_total ?? inv.total_amount ?? 0)) || getOrderTotal(ord)
-        : getOrderTotal(ord);
-      const subtotal = inv ? parseFloat(String(inv.subtotal ?? grandTotal)) || grandTotal : grandTotal;
-      const discount = inv ? parseFloat(String(inv.discount_amount ?? 0)) || 0 : 0;
-      const taxable = inv
-        ? parseFloat(String(inv.taxable_amount ?? 0)) || Math.round((grandTotal / 1.18) * 100) / 100
-        : Math.round((grandTotal / 1.18) * 100) / 100;
-      const cgst = inv
-        ? parseFloat(String(inv.cgst_amount ?? 0)) || Math.round(((grandTotal - taxable) / 2) * 100) / 100
-        : Math.round(((grandTotal - taxable) / 2) * 100) / 100;
-      const sgst = inv
-        ? parseFloat(String(inv.sgst_amount ?? 0)) || Math.round(((grandTotal - taxable) / 2) * 100) / 100
-        : Math.round(((grandTotal - taxable) / 2) * 100) / 100;
-
-      const itemsSource = inv?.items && inv.items.length > 0
-        ? inv.items.map((i) => {
-            const q = parseInt(String(i.qty ?? i.quantity ?? 1), 10) || 1;
-            const rate = parseFloat(String(i.unit_price ?? 0)) || 0;
-            return {
-              name: i.product_name || i.sku,
-              sku: i.sku,
-              batchNo: i.batch_number || '',
-              hsn: '31021000',
-              qty: q,
-              unitPrice: rate,
-              total: parseFloat(String(i.line_total ?? q * rate)) || 0,
-            };
-          })
-        : (ord.items || []).map((it) => ({
-            name: `${it.product_name}${it.pack_size ? ` (${it.pack_size})` : ''}`,
-            hsn: '31021000',
-            qty: it.quantity || 1,
-            unitPrice: parseFloat(String(it.unit_price ?? 0)) || 0,
-            total: parseFloat(String(it.line_total ?? it.total ?? it.quantity * (it.unit_price || 0))) || 0,
-          }));
-
-      const receipt: InvoiceReceiptData = {
-        invoiceNumber: ord.invoice_number,
-        date: (inv?.created_at || ord.created_at)
-          ? new Date(inv?.created_at || ord.created_at).toLocaleString('en-IN', {
-              timeZone: 'Asia/Kolkata',
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            })
-          : 'N/A',
-        customerName: inv?.customer_name || ord.distributor_company || ord.distributor_name,
-        customerPhone: inv?.customer_phone || ord.distributor_phone,
-        vehicleNumber: inv?.vehicle_number,
-        operatorName: inv?.operator_name,
-        depotLocation: inv?.location_name,
-        paymentMethod: inv?.payment_method || 'B2B',
-        paymentStatus: inv?.payment_status || 'PAID (100% SETTLED)',
-        discount,
-        items: itemsSource,
-        subtotal,
-        taxable,
-        cgst,
-        sgst,
-        grandTotal,
-      };
-
-      await printOrShareReceipt(receipt);
+      const receipt = await buildOrderReceipt(ord);
+      if (receipt) await printOrShareReceipt(receipt);
     } finally {
       setDownloadingId(null);
     }
@@ -394,25 +416,48 @@ export const DistributorOrdersScreen = () => {
               </View>
 
               {hasInvoice && (
-                <TouchableOpacity
-                  style={styles.downloadBtn}
-                  onPress={() => handleDownloadInvoice(item)}
-                  disabled={isDownloading}
-                  activeOpacity={0.85}
-                >
-                  {isDownloading ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <Ionicons name="download-outline" size={16} color="#FFFFFF" />
-                      <Text style={styles.downloadBtnText}>Download Tax Invoice PDF</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
+                <View style={styles.invoiceActionsRow}>
+                  <TouchableOpacity
+                    style={[styles.viewInvoiceBtn, { borderColor: colors.border, backgroundColor: colors.background }]}
+                    onPress={() => handleViewInvoice(item)}
+                    disabled={viewingId === String(item.id) || isDownloading}
+                    activeOpacity={0.85}
+                  >
+                    {viewingId === String(item.id) ? (
+                      <ActivityIndicator size="small" color={colors.accent} />
+                    ) : (
+                      <>
+                        <Ionicons name="document-text-outline" size={16} color={colors.accent} />
+                        <Text style={[styles.viewInvoiceBtnText, { color: colors.accent }]}>View Invoice</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.downloadBtn, { flex: 1 }]}
+                    onPress={() => handleDownloadInvoice(item)}
+                    disabled={isDownloading || viewingId === String(item.id)}
+                    activeOpacity={0.85}
+                  >
+                    {isDownloading ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons name="download-outline" size={16} color="#FFFFFF" />
+                        <Text style={styles.downloadBtnText}>Download PDF</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
               )}
             </View>
           );
         }}
+      />
+
+      <InvoiceModal
+        visible={Boolean(activeReceipt)}
+        onClose={() => setActiveReceipt(null)}
+        invoice={activeReceipt}
       />
     </View>
   );
@@ -577,6 +622,24 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
     fontWeight: '500',
     fontStyle: 'italic',
+  },
+  invoiceActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  viewInvoiceBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  viewInvoiceBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   downloadBtn: {
     flexDirection: 'row',
