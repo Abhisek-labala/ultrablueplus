@@ -296,31 +296,26 @@ export const generateReceiptHtml = (
           .invoice-main-body {
             flex-shrink: 0;
           }
-          .invoice-logo-center {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding-bottom: 6px;
-          }
           .invoice-header {
             display: flex;
             justify-content: space-between;
-            align-items: flex-start;
+            align-items: center;
+            gap: 12px;
             border-bottom: 2px solid #0056D2;
             padding-bottom: 8px;
             margin-bottom: 8px;
           }
+          .invoice-header-left {
+            flex: 0 0 34%;
+            width: 34%;
+            max-width: 34%;
+          }
           .brand-title {
-            font-size: 18px;
-            font-weight: 900;
+            font-size: 12px;
+            font-weight: 800;
             color: #15803D;
             letter-spacing: -0.01em;
-          }
-          .plant-address {
-            font-size: 10.5px;
-            font-weight: 600;
-            color: #1E293B;
-            max-width: 340px;
+            line-height: 1.2;
             margin-top: 3px;
           }
           .statutory-box {
@@ -481,20 +476,15 @@ export const generateReceiptHtml = (
       <body>
         <div class="printable-invoice-container">
           <div class="invoice-main-body">
-          <!-- Centered Brand Logo -->
-          <div class="invoice-logo-center">
-            ${
-              logos.brandLogoUri
-                ? `<img src="${logos.brandLogoUri}" alt="${COMPANY_INFO.brandName}" style="height: 58px; width: auto; object-fit: contain; display: block; margin: 0 auto;" />`
-                : `<div class="brand-title" style="color: #0056D2;">${COMPANY_INFO.brandName}</div>`
-            }
-          </div>
-
-          <!-- Header -->
+          <!-- Single-Row Header: Left 1/3 Logo + Small Company Info | Right GST Details -->
           <div class="invoice-header">
-            <div>
-              <div class="brand-title" style="font-size: 18px; color: #15803D;">${COMPANY_INFO.name}</div>
-              <div class="plant-address">${COMPANY_INFO.plantAddress}</div>
+            <div class="invoice-header-left">
+              ${
+                logos.brandLogoUri
+                  ? `<img src="${logos.brandLogoUri}" alt="${COMPANY_INFO.brandName}" style="width: 100%; height: auto; object-fit: contain; display: block;" />`
+                  : `<div class="brand-title" style="color: #0056D2;">${COMPANY_INFO.brandName}</div>`
+              }
+              <div class="brand-title">${COMPANY_INFO.name}</div>
             </div>
             <div class="statutory-box" style="border-radius: 8px; padding: 10px 14px; min-width: 210px;">
               <div><span style="color: #64748B;">GSTIN:</span> <strong style="font-family: monospace; color: #0056D2; font-size: 12px;">${COMPANY_INFO.gstin}</strong></div>

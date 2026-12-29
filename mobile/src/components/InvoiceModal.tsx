@@ -131,19 +131,16 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ visible, onClose, in
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.invoiceCard}>
-              {/* Centered Larger UltraBlue+ Logo */}
-              <View style={styles.logoCenterRow}>
-                <Image
-                  source={require('../../assets/images/ultrablue_brand_logo.png')}
-                  style={styles.brandLogoImg}
-                  resizeMode="contain"
-                />
-              </View>
-
-              {/* Green AYUSH GREEN ENERGY + Bold Dark Address + Statutory GST Box */}
-              <View style={styles.companyHeaderSection}>
-                <Text style={styles.companyNameGreen}>{COMPANY_INFO.name}</Text>
-                <Text style={styles.companyAddressBold}>{COMPANY_INFO.plantAddress}</Text>
+              {/* Single-Row Header: Left Logo + Small Company Info | Right GST Details */}
+              <View style={styles.companyHeaderRow}>
+                <View style={styles.companyHeaderLeft}>
+                  <Image
+                    source={require('../../assets/images/ultrablue_brand_logo.png')}
+                    style={styles.brandLogoImg}
+                    resizeMode="contain"
+                  />
+                  <Text style={styles.companyNameGreen}>{COMPANY_INFO.name}</Text>
+                </View>
 
                 <View style={styles.statutoryBox}>
                   <Text style={styles.statutoryLine}>
@@ -520,55 +517,56 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
   },
-  logoCenterRow: {
+  companyHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingBottom: 4,
-  },
-  brandLogoImg: {
-    height: 58,
-    width: 240,
-    maxWidth: '90%',
-  },
-  companyHeaderSection: {
     borderBottomWidth: 2,
     borderBottomColor: '#0056D2',
     paddingBottom: 10,
-    gap: 4,
+    gap: 8,
+  },
+  companyHeaderLeft: {
+    width: '38%',
+    alignItems: 'flex-start',
+    gap: 2,
+  },
+  brandLogoImg: {
+    width: '100%',
+    height: undefined,
+    aspectRatio: 932 / 219,
   },
   companyNameGreen: {
-    fontSize: 17,
-    fontWeight: '900',
+    fontSize: 10.5,
+    fontWeight: '800',
     color: '#15803D',
     letterSpacing: -0.2,
-  },
-  companyAddressBold: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: '#1E293B',
-    lineHeight: 16,
+    marginTop: 2,
   },
   statutoryBox: {
-    marginTop: 6,
+    flex: 1,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    alignItems: 'flex-end',
     gap: 2,
   },
   statutoryLine: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#475569',
+    textAlign: 'right',
   },
   statutoryGstin: {
     fontWeight: '800',
     color: '#0056D2',
   },
   statutoryMeta: {
-    fontSize: 10,
+    fontSize: 8.5,
     color: '#64748B',
+    textAlign: 'right',
   },
   stampBand: {
     backgroundColor: '#0056D2',
