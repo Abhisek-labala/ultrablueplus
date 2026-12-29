@@ -74,12 +74,17 @@ export const generateWhatsAppInvoiceMessage = ({
   dateDisplay,
   depotDisplay,
   operatorDisplay,
+  transporterNameDisplay,
   vehicleDisplay,
+  driverNumberDisplay,
   paymentDisplay,
   customerNameDisplay,
   customerPhoneDisplay,
   customerGstinDisplay,
   customerAddressDisplay,
+  shippingNameDisplay,
+  shippingGstinDisplay,
+  shippingPhoneDisplay,
   shippingAddressDisplay
 }) => {
   const items = invoice?.items || [];
@@ -123,11 +128,18 @@ export const generateWhatsAppInvoiceMessage = ({
   if (customerAddressDisplay) {
     lines.push(`*Billing Address:* ${customerAddressDisplay}`);
   }
-  if (shippingAddressDisplay) {
-    lines.push(`*Shipping Address:* ${shippingAddressDisplay}`);
+  if (transporterNameDisplay || vehicleDisplay || driverNumberDisplay) {
+    lines.push(`*--- TRANSPORTER DETAILS ---*`);
+    if (transporterNameDisplay) lines.push(`*Transporter Name:* ${transporterNameDisplay}`);
+    if (vehicleDisplay) lines.push(`*Vehicle Number:* ${vehicleDisplay}`);
+    if (driverNumberDisplay) lines.push(`*Driver Number:* ${driverNumberDisplay}`);
   }
-  if (vehicleDisplay) {
-    lines.push(`*Vehicle Reg No:* ${vehicleDisplay}`);
+  if (shippingNameDisplay || shippingGstinDisplay || shippingPhoneDisplay || shippingAddressDisplay) {
+    lines.push(`*--- SHIPPING DETAILS ---*`);
+    if (shippingNameDisplay) lines.push(`*Shipping Name:* ${shippingNameDisplay}`);
+    if (shippingGstinDisplay) lines.push(`*Shipping GSTIN:* ${shippingGstinDisplay}`);
+    if (shippingPhoneDisplay) lines.push(`*Shipping Phone:* ${shippingPhoneDisplay}`);
+    if (shippingAddressDisplay) lines.push(`*Shipping Address:* ${shippingAddressDisplay}`);
   }
   if (depotDisplay) {
     lines.push(`*Depot / Hub:* ${depotDisplay}`);
@@ -200,13 +212,21 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
   const dateDisplay = invoice.createdAt || invoice.created_at || invoice.date || '';
   const depotDisplay = invoice.depotName || invoice.location_name || invoice.location || '';
   const operatorDisplay = invoice.operatorName || invoice.operator_name || '';
-  const vehicleDisplay = invoice.vehicleNumber || invoice.vehicle_number || invoice.vehicleNo || '';
+  const rawVehicleDisplay = String(invoice.vehicleNumber || invoice.vehicle_number || invoice.vehicleNo || '').trim();
+  const vehicleDisplay = /^(counter sale|direct counter sale)$/i.test(rawVehicleDisplay) ? '' : rawVehicleDisplay;
+  const transporterNameDisplay = invoice.transporterName || invoice.transporter_name || '';
+  const driverNumberDisplay = invoice.driverNumber || invoice.driver_number || '';
   const paymentDisplay = invoice.paymentMethod || invoice.payment_method || '';
   const customerNameDisplay = invoice.customerName || invoice.customer_name || 'Valued Customer';
   const customerPhoneDisplay = invoice.customerPhone || invoice.customer_phone || invoice.phone || invoice.mobile || '';
   const customerGstinDisplay = invoice.customerGstin || invoice.customer_gstin || '';
   const customerAddressDisplay = invoice.customerAddress || invoice.customer_address || '';
+  const shippingNameDisplay = invoice.shippingName || invoice.shipping_name || '';
+  const shippingGstinDisplay = invoice.shippingGstin || invoice.shipping_gstin || '';
+  const shippingPhoneDisplay = invoice.shippingPhone || invoice.shipping_phone || '';
   const shippingAddressDisplay = invoice.shippingAddress || invoice.shipping_address || '';
+  const hasTransporterDetails = Boolean(transporterNameDisplay || vehicleDisplay || driverNumberDisplay);
+  const hasShippingDetails = Boolean(shippingNameDisplay || shippingGstinDisplay || shippingPhoneDisplay || shippingAddressDisplay);
 
   // Share complete formatted invoice summary to customer via WhatsApp
   const handleShareWhatsApp = () => {
@@ -225,12 +245,17 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
       dateDisplay,
       depotDisplay,
       operatorDisplay,
+      transporterNameDisplay,
       vehicleDisplay,
+      driverNumberDisplay,
       paymentDisplay,
       customerNameDisplay,
       customerPhoneDisplay,
       customerGstinDisplay,
       customerAddressDisplay,
+      shippingNameDisplay,
+      shippingGstinDisplay,
+      shippingPhoneDisplay,
       shippingAddressDisplay
     });
 
@@ -326,6 +351,18 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
           infoGrid.style.marginTop = '2px';
           infoGrid.style.marginBottom = '10px';
           Array.from(infoGrid.children).forEach((card) => {
+            card.style.padding = '8px 10px';
+          });
+        }
+        const extraGrid = node.querySelector('.invoice-extra-grid');
+        if (extraGrid) {
+          const cardCount = extraGrid.children.length;
+          extraGrid.style.display = 'grid';
+          extraGrid.style.gridTemplateColumns = cardCount > 1 ? '1fr 1fr' : '1fr';
+          extraGrid.style.gap = '10px';
+          extraGrid.style.marginTop = '0';
+          extraGrid.style.marginBottom = '10px';
+          Array.from(extraGrid.children).forEach((card) => {
             card.style.padding = '8px 10px';
           });
         }
@@ -439,7 +476,9 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
       const itemRows = Array.from(measureClone.querySelectorAll('.invoice-items-table tbody tr'));
       const rowHeights = itemRows.map(r => r.getBoundingClientRect().height || 36);
       const theadHeight = measureClone.querySelector('.invoice-print-thead')?.getBoundingClientRect().height || 140;
-      const infoGridHeight = measureClone.querySelector('.invoice-info-grid')?.getBoundingClientRect().height || 110;
+      const infoGridHeight = measureClone.querySelector('.invoice-meta-sections')?.getBoundingClientRect().height
+        || measureClone.querySelector('.invoice-info-grid')?.getBoundingClientRect().height
+        || 110;
       const tableHeaderHeight = measureClone.querySelector('.invoice-items-table thead')?.getBoundingClientRect().height || 28;
       const summaryHeight = measureClone.querySelector('.invoice-summary-block')?.getBoundingClientRect().height || 175;
       const footerRowHeight = measureClone.querySelector('.invoice-footer-row')?.getBoundingClientRect().height || 75;
@@ -531,8 +570,12 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
         if (fixedFooter) fixedFooter.style.display = 'none';
 
         if (!spec.isFirst) {
+          const metaSections = pageClone.querySelector('.invoice-meta-sections');
+          if (metaSections) metaSections.style.display = 'none';
           const infoGrid = pageClone.querySelector('.invoice-info-grid');
           if (infoGrid) infoGrid.style.display = 'none';
+          const extraGrid = pageClone.querySelector('.invoice-extra-grid');
+          if (extraGrid) extraGrid.style.display = 'none';
         }
 
         const cloneRows = Array.from(pageClone.querySelectorAll('.invoice-items-table tbody tr'));
@@ -679,6 +722,16 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                 margin-bottom: 10px !important;
               }
               .invoice-info-grid > div {
+                padding: 8px 10px !important;
+              }
+              .invoice-extra-grid {
+                display: grid !important;
+                grid-template-columns: ${hasTransporterDetails && hasShippingDetails ? '1fr 1fr' : '1fr'} !important;
+                gap: 10px !important;
+                margin-top: 0 !important;
+                margin-bottom: 10px !important;
+              }
+              .invoice-extra-grid > div {
                 padding: 8px 10px !important;
               }
               .invoice-items-table-wrap {
@@ -912,97 +965,159 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
             <tbody className="invoice-print-tbody">
               <tr>
                 <td style={{ padding: 0 }}>
-                  {/* Invoice & Customer Metadata 2-Column Grid */}
-                  <div className="invoice-info-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '14px', marginTop: '6px', marginBottom: '16px' }}>
-                    {/* Left: Invoice Metadata */}
-                    <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', padding: '12px', backgroundColor: '#F8FAFC' }}>
-                      <div style={{ fontSize: '11px', fontWeight: 800, color: '#0056D2', textTransform: 'uppercase', marginBottom: '8px', borderBottom: '1px solid #E2E8F0', paddingBottom: '4px' }}>
-                        Invoice &amp; Dispensing Info
+                  {/* Invoice & Customer Metadata 2x2 Grid */}
+                  <div className="invoice-meta-sections" style={{ marginTop: '6px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                    <div className="invoice-info-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '14px' }}>
+                      {/* Left: Invoice Metadata */}
+                      <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', padding: '12px', backgroundColor: '#F8FAFC' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 800, color: '#0056D2', textTransform: 'uppercase', marginBottom: '8px', borderBottom: '1px solid #E2E8F0', paddingBottom: '4px' }}>
+                          Invoice &amp; Dispensing Info
+                        </div>
+                        <table style={{ width: '100%', fontSize: '11px' }}>
+                          <tbody>
+                            <tr>
+                              <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Invoice No:</td>
+                              <td><strong style={{ color: '#0056D2', fontFamily: 'monospace', fontSize: '12px' }}>{invNo}</strong></td>
+                            </tr>
+                            <tr>
+                              <td style={{ color: '#64748B', padding: '2px 0' }}>Date &amp; Time:</td>
+                              <td><strong>{dateDisplay}</strong></td>
+                            </tr>
+                            {depotDisplay && (
+                              <tr>
+                                <td style={{ color: '#64748B', padding: '2px 0' }}>Depot / Hub:</td>
+                                <td><strong>{depotDisplay}</strong></td>
+                              </tr>
+                            )}
+                            {operatorDisplay && (
+                              <tr>
+                                <td style={{ color: '#64748B', padding: '2px 0' }}>POS Terminal:</td>
+                                <td><strong>{operatorDisplay}</strong></td>
+                              </tr>
+                            )}
+                            <tr>
+                              <td style={{ color: '#64748B', padding: '2px 0' }}>Place of Supply:</td>
+                              <td><strong>21-ODISHA (State Code: 21)</strong></td>
+                            </tr>
+                          </tbody>
+                        </table>
                       </div>
-                      <table style={{ width: '100%', fontSize: '11px' }}>
-                        <tbody>
-                          <tr>
-                            <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Invoice No:</td>
-                            <td><strong style={{ color: '#0056D2', fontFamily: 'monospace', fontSize: '12px' }}>{invNo}</strong></td>
-                          </tr>
-                          <tr>
-                            <td style={{ color: '#64748B', padding: '2px 0' }}>Date &amp; Time:</td>
-                            <td><strong>{dateDisplay}</strong></td>
-                          </tr>
-                          {depotDisplay && (
+
+                      {/* Right: Billed To / Customer Details */}
+                      <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', padding: '12px', backgroundColor: '#F8FAFC' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 800, color: '#0056D2', textTransform: 'uppercase', marginBottom: '8px', borderBottom: '1px solid #E2E8F0', paddingBottom: '4px' }}>
+                          Billed To / Recipient Details
+                        </div>
+                        <table style={{ width: '100%', fontSize: '11px' }}>
+                          <tbody>
                             <tr>
-                              <td style={{ color: '#64748B', padding: '2px 0' }}>Depot / Hub:</td>
-                              <td><strong>{depotDisplay}</strong></td>
+                              <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Customer Name:</td>
+                              <td><strong style={{ color: '#0F172A' }}>{customerNameDisplay}</strong></td>
                             </tr>
-                          )}
-                          {operatorDisplay && (
+                            {customerPhoneDisplay && (
+                              <tr>
+                                <td style={{ color: '#64748B', padding: '2px 0' }}>Mobile / Phone:</td>
+                                <td><strong>{customerPhoneDisplay}</strong></td>
+                              </tr>
+                            )}
+                            {customerGstinDisplay && (
+                              <tr>
+                                <td style={{ color: '#64748B', padding: '2px 0' }}>GSTIN:</td>
+                                <td><strong style={{ fontFamily: 'monospace', color: '#0056D2' }}>{customerGstinDisplay}</strong></td>
+                              </tr>
+                            )}
+                            {customerAddressDisplay && (
+                              <tr>
+                                <td style={{ color: '#64748B', padding: '2px 0', verticalAlign: 'top' }}>Billing Address:</td>
+                                <td><strong style={{ color: '#0F172A', whiteSpace: 'pre-line' }}>{customerAddressDisplay}</strong></td>
+                              </tr>
+                            )}
+                            {paymentDisplay && (
+                              <tr>
+                                <td style={{ color: '#64748B', padding: '2px 0' }}>Payment Mode:</td>
+                                <td><strong style={{ color: '#059669' }}>{paymentDisplay}</strong></td>
+                              </tr>
+                            )}
                             <tr>
-                              <td style={{ color: '#64748B', padding: '2px 0' }}>POS Terminal:</td>
-                              <td><strong>{operatorDisplay}</strong></td>
+                              <td style={{ color: '#64748B', padding: '2px 0' }}>Payment Status:</td>
+                              <td><span style={{ backgroundColor: '#DCFCE7', color: '#166534', padding: '1px 6px', borderRadius: '4px', fontWeight: 800, fontSize: '10px' }}>{invoice.paymentStatus || 'PAID (100% SETTLED)'}</span></td>
                             </tr>
-                          )}
-                          <tr>
-                            <td style={{ color: '#64748B', padding: '2px 0' }}>Place of Supply:</td>
-                            <td><strong>21-ODISHA (State Code: 21)</strong></td>
-                          </tr>
-                        </tbody>
-                      </table>
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
 
-                    {/* Right: Billed To / Customer Details */}
-                    <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', padding: '12px', backgroundColor: '#F8FAFC' }}>
-                      <div style={{ fontSize: '11px', fontWeight: 800, color: '#0056D2', textTransform: 'uppercase', marginBottom: '8px', borderBottom: '1px solid #E2E8F0', paddingBottom: '4px' }}>
-                        Billed To / Recipient Details
+                    {(hasTransporterDetails || hasShippingDetails) && (
+                      <div className="invoice-extra-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '14px' }}>
+                        {/* Left: Transporter Details */}
+                        {hasTransporterDetails && (
+                          <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', padding: '12px', backgroundColor: '#F8FAFC' }}>
+                            <div style={{ fontSize: '11px', fontWeight: 800, color: '#0056D2', textTransform: 'uppercase', marginBottom: '8px', borderBottom: '1px solid #E2E8F0', paddingBottom: '4px' }}>
+                              Transporter Details
+                            </div>
+                            <table style={{ width: '100%', fontSize: '11px' }}>
+                              <tbody>
+                                {transporterNameDisplay && (
+                                  <tr>
+                                    <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Transporter Name:</td>
+                                    <td><strong style={{ color: '#0F172A' }}>{transporterNameDisplay}</strong></td>
+                                  </tr>
+                                )}
+                                {vehicleDisplay && (
+                                  <tr>
+                                    <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Vehicle Number:</td>
+                                    <td><strong style={{ color: '#0056D2', fontFamily: 'monospace', fontSize: '12px' }}>{vehicleDisplay}</strong></td>
+                                  </tr>
+                                )}
+                                {driverNumberDisplay && (
+                                  <tr>
+                                    <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Driver Number:</td>
+                                    <td><strong>{driverNumberDisplay}</strong></td>
+                                  </tr>
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+
+                        {/* Right: Shipping Details */}
+                        {hasShippingDetails && (
+                          <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', padding: '12px', backgroundColor: '#F8FAFC' }}>
+                            <div style={{ fontSize: '11px', fontWeight: 800, color: '#0056D2', textTransform: 'uppercase', marginBottom: '8px', borderBottom: '1px solid #E2E8F0', paddingBottom: '4px' }}>
+                              Shipping Details
+                            </div>
+                            <table style={{ width: '100%', fontSize: '11px' }}>
+                              <tbody>
+                                {shippingNameDisplay && (
+                                  <tr>
+                                    <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Name:</td>
+                                    <td><strong style={{ color: '#0F172A' }}>{shippingNameDisplay}</strong></td>
+                                  </tr>
+                                )}
+                                {shippingGstinDisplay && (
+                                  <tr>
+                                    <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>GSTIN:</td>
+                                    <td><strong style={{ fontFamily: 'monospace', color: '#0056D2' }}>{shippingGstinDisplay}</strong></td>
+                                  </tr>
+                                )}
+                                {shippingPhoneDisplay && (
+                                  <tr>
+                                    <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Phone No:</td>
+                                    <td><strong>{shippingPhoneDisplay}</strong></td>
+                                  </tr>
+                                )}
+                                {shippingAddressDisplay && (
+                                  <tr>
+                                    <td style={{ color: '#64748B', padding: '2px 0', width: '110px', verticalAlign: 'top' }}>Shipping Address:</td>
+                                    <td><strong style={{ color: '#0F172A', whiteSpace: 'pre-line' }}>{shippingAddressDisplay}</strong></td>
+                                  </tr>
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
                       </div>
-                      <table style={{ width: '100%', fontSize: '11px' }}>
-                        <tbody>
-                          <tr>
-                            <td style={{ color: '#64748B', padding: '2px 0', width: '110px' }}>Customer Name:</td>
-                            <td><strong style={{ color: '#0F172A' }}>{customerNameDisplay}</strong></td>
-                          </tr>
-                          {vehicleDisplay && (
-                            <tr>
-                              <td style={{ color: '#64748B', padding: '2px 0' }}>Vehicle Reg No:</td>
-                              <td><strong style={{ color: '#0056D2', fontFamily: 'monospace', fontSize: '12px' }}>{vehicleDisplay}</strong></td>
-                            </tr>
-                          )}
-                          {customerPhoneDisplay && (
-                            <tr>
-                              <td style={{ color: '#64748B', padding: '2px 0' }}>Mobile / Phone:</td>
-                              <td><strong>{customerPhoneDisplay}</strong></td>
-                            </tr>
-                          )}
-                          {customerGstinDisplay && (
-                            <tr>
-                              <td style={{ color: '#64748B', padding: '2px 0' }}>GSTIN:</td>
-                              <td><strong style={{ fontFamily: 'monospace', color: '#0056D2' }}>{customerGstinDisplay}</strong></td>
-                            </tr>
-                          )}
-                          {customerAddressDisplay && (
-                            <tr>
-                              <td style={{ color: '#64748B', padding: '2px 0', verticalAlign: 'top' }}>Billing Address:</td>
-                              <td><strong style={{ color: '#0F172A', whiteSpace: 'pre-line' }}>{customerAddressDisplay}</strong></td>
-                            </tr>
-                          )}
-                          {shippingAddressDisplay && (
-                            <tr>
-                              <td style={{ color: '#64748B', padding: '2px 0', verticalAlign: 'top' }}>Shipping Address:</td>
-                              <td><strong style={{ color: '#0F172A', whiteSpace: 'pre-line' }}>{shippingAddressDisplay}</strong></td>
-                            </tr>
-                          )}
-                          {paymentDisplay && (
-                            <tr>
-                              <td style={{ color: '#64748B', padding: '2px 0' }}>Payment Mode:</td>
-                              <td><strong style={{ color: '#059669' }}>{paymentDisplay}</strong></td>
-                            </tr>
-                          )}
-                          <tr>
-                            <td style={{ color: '#64748B', padding: '2px 0' }}>Payment Status:</td>
-                            <td><span style={{ backgroundColor: '#DCFCE7', color: '#166534', padding: '1px 6px', borderRadius: '4px', fontWeight: 800, fontSize: '10px' }}>{invoice.paymentStatus || 'PAID (100% SETTLED)'}</span></td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
+                    )}
                   </div>
 
                   {/* Itemized Table with Horizontal Touch Scroll */}

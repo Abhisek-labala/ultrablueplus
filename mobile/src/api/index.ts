@@ -78,8 +78,13 @@ export interface Invoice {
   customer_phone: string;
   customer_gstin?: string;
   customer_address?: string;
+  shipping_name?: string;
+  shipping_gstin?: string;
+  shipping_phone?: string;
   shipping_address?: string;
+  transporter_name?: string;
   vehicle_number?: string;
+  driver_number?: string;
   operator_name?: string;
   location_name?: string;
   subtotal?: number;
@@ -246,8 +251,13 @@ export const OperatorAPI = {
     customer_phone: string;
     customer_gstin?: string | null;
     customer_address?: string | null;
+    shipping_name?: string | null;
+    shipping_gstin?: string | null;
+    shipping_phone?: string | null;
     shipping_address?: string | null;
-    vehicle_number?: string;
+    transporter_name?: string | null;
+    vehicle_number?: string | null;
+    driver_number?: string | null;
     location_id: string;
     operator_name?: string;
     payment_method?: 'CASH' | 'UPI' | 'CREDIT' | 'CARD';

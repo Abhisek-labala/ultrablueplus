@@ -133,8 +133,13 @@ export interface InvoiceReceiptData {
   customerPhone: string;
   customerGstin?: string;
   customerAddress?: string;
+  shippingName?: string;
+  shippingGstin?: string;
+  shippingPhone?: string;
   shippingAddress?: string;
+  transporterName?: string;
   vehicleNumber?: string;
+  driverNumber?: string;
   operatorName?: string;
   depotLocation?: string;
   paymentMethod: string;
@@ -190,6 +195,65 @@ export const generateReceiptHtml = (
       : '';
 
   const footerBannerSrc = logos.footerBannerUri || COMPANY_INFO.invoiceFooterImage || '';
+  const escapeHtml = (val: string) =>
+    val.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const rawVehicle = String(data.vehicleNumber || '').trim();
+  const cleanVehicle = /^(counter sale|direct counter sale)$/i.test(rawVehicle) ? '' : rawVehicle;
+  const hasTransporter = Boolean(data.transporterName || cleanVehicle || data.driverNumber);
+  const hasShipping = Boolean(
+    data.shippingName || data.shippingGstin || data.shippingPhone || data.shippingAddress
+  );
+
+  const transporterRowsHtml = [
+    data.transporterName
+      ? `<tr><td style="color: #64748B; width: 100px;">Transporter Name:</td><td><strong>${escapeHtml(data.transporterName)}</strong></td></tr>`
+      : '',
+    cleanVehicle
+      ? `<tr><td style="color: #64748B; width: 100px;">Vehicle Number:</td><td><strong style="color: #0056D2; font-family: monospace; font-size: 12px;">${escapeHtml(cleanVehicle.toUpperCase())}</strong></td></tr>`
+      : '',
+    data.driverNumber
+      ? `<tr><td style="color: #64748B; width: 100px;">Driver Number:</td><td><strong>${escapeHtml(data.driverNumber)}</strong></td></tr>`
+      : '',
+  ].join('');
+
+  const shippingRowsHtml = [
+    data.shippingName
+      ? `<tr><td style="color: #64748B; width: 100px;">Name:</td><td><strong>${escapeHtml(data.shippingName)}</strong></td></tr>`
+      : '',
+    data.shippingGstin
+      ? `<tr><td style="color: #64748B; width: 100px;">GSTIN:</td><td><strong style="font-family: monospace; color: #0056D2;">${escapeHtml(data.shippingGstin.toUpperCase())}</strong></td></tr>`
+      : '',
+    data.shippingPhone
+      ? `<tr><td style="color: #64748B; width: 100px;">Phone No:</td><td><strong>${escapeHtml(data.shippingPhone)}</strong></td></tr>`
+      : '',
+    data.shippingAddress
+      ? `<tr><td style="color: #64748B; width: 100px; vertical-align: top;">Shipping Address:</td><td><strong style="white-space: pre-line;">${escapeHtml(data.shippingAddress)}</strong></td></tr>`
+      : '',
+  ].join('');
+
+  const singleExtraWidth = hasTransporter && hasShipping ? '49%' : '100%';
+  const extraGridHtml =
+    hasTransporter || hasShipping
+      ? `
+          <div class="info-grid">
+            ${
+              hasTransporter
+                ? `<div class="info-panel" style="width: ${singleExtraWidth};">
+                     <div class="info-panel-title">Transporter Details</div>
+                     <table>${transporterRowsHtml}</table>
+                   </div>`
+                : ''
+            }
+            ${
+              hasShipping
+                ? `<div class="info-panel" style="width: ${singleExtraWidth};">
+                     <div class="info-panel-title">Shipping Details</div>
+                     <table>${shippingRowsHtml}</table>
+                   </div>`
+                : ''
+            }
+          </div>`
+      : '';
 
   return `
     <!DOCTYPE html>
@@ -478,43 +542,34 @@ export const generateReceiptHtml = (
               <table>
                 <tr>
                   <td style="color: #64748B; width: 100px;">Customer Name:</td>
-                  <td><strong style="color: #0F172A;">${data.customerName}</strong></td>
+                  <td><strong style="color: #0F172A;">${escapeHtml(data.customerName)}</strong></td>
                 </tr>
-                ${data.vehicleNumber ? `
-                <tr>
-                  <td style="color: #64748B;">Vehicle Reg No:</td>
-                  <td><strong style="color: #0056D2; font-family: monospace; font-size: 12px;">${data.vehicleNumber.toUpperCase()}</strong></td>
-                </tr>` : ''}
                 <tr>
                   <td style="color: #64748B;">Mobile / Phone:</td>
-                  <td><strong>${data.customerPhone || '—'}</strong></td>
+                  <td><strong>${escapeHtml(data.customerPhone || '—')}</strong></td>
                 </tr>
                 ${data.customerGstin ? `
                 <tr>
                   <td style="color: #64748B;">GSTIN:</td>
-                  <td><strong style="font-family: monospace; color: #0056D2;">${data.customerGstin.toUpperCase()}</strong></td>
+                  <td><strong style="font-family: monospace; color: #0056D2;">${escapeHtml(data.customerGstin.toUpperCase())}</strong></td>
                 </tr>` : ''}
                 ${data.customerAddress ? `
                 <tr>
                   <td style="color: #64748B;">Billing Address:</td>
-                  <td><strong style="white-space: pre-line;">${data.customerAddress.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</strong></td>
-                </tr>` : ''}
-                ${data.shippingAddress ? `
-                <tr>
-                  <td style="color: #64748B;">Shipping Address:</td>
-                  <td><strong style="white-space: pre-line;">${data.shippingAddress.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</strong></td>
+                  <td><strong style="white-space: pre-line;">${escapeHtml(data.customerAddress)}</strong></td>
                 </tr>` : ''}
                 <tr>
                   <td style="color: #64748B;">Payment Mode:</td>
-                  <td><strong style="color: #059669;">${data.paymentMethod}</strong></td>
+                  <td><strong style="color: #059669;">${escapeHtml(data.paymentMethod)}</strong></td>
                 </tr>
                 <tr>
                   <td style="color: #64748B;">Payment Status:</td>
-                  <td><span style="background-color: #DCFCE7; color: #166534; padding: 1px 6px; border-radius: 4px; font-weight: 800; font-size: 9.5px;">${data.paymentStatus || 'PAID (100% SETTLED)'}</span></td>
+                  <td><span style="background-color: #DCFCE7; color: #166534; padding: 1px 6px; border-radius: 4px; font-weight: 800; font-size: 9.5px;">${escapeHtml(data.paymentStatus || 'PAID (100% SETTLED)')}</span></td>
                 </tr>
               </table>
             </div>
           </div>
+          ${extraGridHtml}
 
           <!-- Items Table -->
           <div class="table-container">
@@ -638,6 +693,9 @@ export const generateWhatsAppText = (data: InvoiceReceiptData): string => {
       ? `• Round Off: ${roundOffDiff >= 0 ? '+' : '-'}₹${Math.abs(roundOffDiff).toFixed(2)}`
       : '';
 
+  const rawVeh = String(data.vehicleNumber || '').trim();
+  const cleanVeh = /^(counter sale|direct counter sale)$/i.test(rawVeh) ? '' : rawVeh;
+
   return [
     `🧾 *GST TAX INVOICE & DISPENSING SLIP*`,
     `*${COMPANY_INFO.brandName}* — ${COMPANY_INFO.name}`,
@@ -650,8 +708,13 @@ export const generateWhatsAppText = (data: InvoiceReceiptData): string => {
     data.customerPhone ? `*Mobile:* ${data.customerPhone}` : '',
     data.customerGstin ? `*Customer GSTIN:* ${data.customerGstin.toUpperCase()}` : '',
     data.customerAddress ? `*Billing Address:* ${data.customerAddress}` : '',
+    data.transporterName ? `*Transporter Name:* ${data.transporterName}` : '',
+    cleanVeh ? `*Vehicle Number:* ${cleanVeh.toUpperCase()}` : '',
+    data.driverNumber ? `*Driver Number:* ${data.driverNumber}` : '',
+    data.shippingName ? `*Shipping Name:* ${data.shippingName}` : '',
+    data.shippingGstin ? `*Shipping GSTIN:* ${data.shippingGstin.toUpperCase()}` : '',
+    data.shippingPhone ? `*Shipping Phone:* ${data.shippingPhone}` : '',
     data.shippingAddress ? `*Shipping Address:* ${data.shippingAddress}` : '',
-    data.vehicleNumber ? `*Vehicle Reg No:* ${data.vehicleNumber.toUpperCase()}` : '',
     data.depotLocation ? `*Depot / Hub:* ${data.depotLocation}` : '',
     data.operatorName ? `*POS Terminal:* ${data.operatorName}` : '',
     `*Payment Mode:* ${data.paymentMethod} (${data.paymentStatus || 'PAID'})`,

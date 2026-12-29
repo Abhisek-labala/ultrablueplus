@@ -103,12 +103,20 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerGstin, setCustomerGstin] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
+  const [transporterName, setTransporterName] = useState('');
+  const [vehicleNo, setVehicleNo] = useState('');
+  const [driverNumber, setDriverNumber] = useState('');
+  const [shippingName, setShippingName] = useState('');
+  const [shippingGstin, setShippingGstin] = useState('');
+  const [shippingPhone, setShippingPhone] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
-  const [sameAsBillingAddress, setSameAsBillingAddress] = useState(false);
+  const [sameAsBillingDetails, setSameAsBillingDetails] = useState(false);
   const [isGstSearching, setIsGstSearching] = useState(false);
   const [gstSearchResult, setGstSearchResult] = useState(null);
   const [gstSearchError, setGstSearchError] = useState('');
-  const [vehicleNo, setVehicleNo] = useState('');
+  const [isShippingGstSearching, setIsShippingGstSearching] = useState(false);
+  const [shippingGstSearchResult, setShippingGstSearchResult] = useState(null);
+  const [shippingGstSearchError, setShippingGstSearchError] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [partPaymentMethod, setPartPaymentMethod] = useState('UPI');
   const [paymentRef, setPaymentRef] = useState('');
@@ -193,7 +201,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     return '';
   };
 
-  const validateCustomerPhone = (val) => {
+  const validateOptionalPhone = (val, label = 'mobile number') => {
     if (!val || !val.trim()) return ''; // Optional
     const cleanDigits = val.replace(/\D/g, '');
     if (cleanDigits.length === 10 && /^[6-9]\d{9}$/.test(cleanDigits)) {
@@ -202,8 +210,19 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     if (cleanDigits.length === 12 && cleanDigits.startsWith('91') && /^[6-9]/.test(cleanDigits.slice(2))) {
       return '';
     }
-    return 'Enter a valid 10-digit Indian mobile number starting with 6-9 (e.g. 9853675971).';
+    return `Enter a valid 10-digit Indian ${label} starting with 6-9 (e.g. 9853675971).`;
   };
+
+  const normalizeOptionalPhone = (val) => {
+    if (!val || !val.trim()) return '';
+    let clean = val.replace(/\D/g, '');
+    if (clean.length === 12 && clean.startsWith('91')) {
+      clean = clean.slice(2);
+    }
+    return clean.length === 10 ? `+91${clean}` : val.trim();
+  };
+
+  const validateCustomerPhone = (val) => validateOptionalPhone(val, 'mobile number');
 
   const validateCustomerGstin = (val) => {
     const clean = String(val || '').trim().toUpperCase();
@@ -215,27 +234,43 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     return '';
   };
 
-  const handleGstLookup = async (gstinToQuery) => {
-    const rawGstin = String(gstinToQuery ?? customerGstin ?? '').trim().toUpperCase();
+  useEffect(() => {
+    if (!sameAsBillingDetails) return;
+    setShippingGstin(customerGstin);
+    setShippingName(customerName);
+    setShippingPhone(customerPhone);
+    setShippingAddress(customerAddress);
+    setShippingGstSearchError('');
+    setShippingGstSearchResult(null);
+    setFieldErrors(prev => ({ ...prev, shippingGstin: '', shippingPhone: '' }));
+  }, [sameAsBillingDetails, customerGstin, customerName, customerPhone, customerAddress]);
+
+  const handleGstLookup = async (gstinToQuery, target = 'billing') => {
+    const isShipping = target === 'shipping';
+    const rawGstin = String(gstinToQuery ?? (isShipping ? shippingGstin : customerGstin) ?? '').trim().toUpperCase();
     const gstErr = validateCustomerGstin(rawGstin);
+    const setSearching = isShipping ? setIsShippingGstSearching : setIsGstSearching;
+    const setResult = isShipping ? setShippingGstSearchResult : setGstSearchResult;
+    const setError = isShipping ? setShippingGstSearchError : setGstSearchError;
+
     if (!rawGstin) {
-      setGstSearchError('Please enter a 15-character GSTIN to fetch details.');
-      setGstSearchResult(null);
+      setError('Please enter a 15-character GSTIN to fetch details.');
+      setResult(null);
       return;
     }
     if (gstErr) {
-      setGstSearchError(gstErr);
-      setGstSearchResult(null);
+      setError(gstErr);
+      setResult(null);
       return;
     }
 
-    setGstSearchError('');
-    setIsGstSearching(true);
+    setError('');
+    setSearching(true);
     try {
       const res = await GstAPI.verify(rawGstin);
       if (res && res.success) {
-        setGstSearchResult(res);
-        setGstSearchError('');
+        setResult(res);
+        setError('');
 
         const autoName =
           res.data?.trade_name ||
@@ -252,28 +287,33 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
           res.data?.address ||
           res.distributor?.address ||
           '';
-
-        if (autoName) {
-          setCustomerName(autoName);
-        }
-        if (autoPhoneRaw) {
+        const cleanPhone10 = (() => {
+          if (!autoPhoneRaw) return '';
           const digits = String(autoPhoneRaw).replace(/\D/g, '');
-          const cleanPhone10 = digits.length >= 10 ? digits.slice(-10) : digits;
-          setCustomerPhone(cleanPhone10);
-        }
-        if (autoAddress) {
-          setCustomerAddress(autoAddress);
-          if (sameAsBillingAddress) {
-            setShippingAddress(autoAddress);
-          }
-        }
+          return digits.length >= 10 ? digits.slice(-10) : digits;
+        })();
 
-        setFieldErrors(prev => ({
-          ...prev,
-          customerGstin: '',
-          customerName: autoName ? '' : prev.customerName,
-          customerPhone: autoPhoneRaw ? '' : prev.customerPhone
-        }));
+        if (isShipping) {
+          setSameAsBillingDetails(false);
+          if (autoName) setShippingName(autoName);
+          if (cleanPhone10) setShippingPhone(cleanPhone10);
+          if (autoAddress) setShippingAddress(autoAddress);
+          setFieldErrors(prev => ({
+            ...prev,
+            shippingGstin: '',
+            shippingPhone: cleanPhone10 ? '' : prev.shippingPhone
+          }));
+        } else {
+          if (autoName) setCustomerName(autoName);
+          if (cleanPhone10) setCustomerPhone(cleanPhone10);
+          if (autoAddress) setCustomerAddress(autoAddress);
+          setFieldErrors(prev => ({
+            ...prev,
+            customerGstin: '',
+            customerName: autoName ? '' : prev.customerName,
+            customerPhone: cleanPhone10 ? '' : prev.customerPhone
+          }));
+        }
 
         if (res.source === 'database') {
           toast.success(`Found in UltraBlue+ database: ${autoName || rawGstin}`);
@@ -282,22 +322,34 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
         }
       }
     } catch (err) {
-      setGstSearchResult(null);
+      setResult(null);
       const errMsg = err.message || 'GSTIN verification failed.';
-      setGstSearchError(errMsg);
+      setError(errMsg);
       toast.error(errMsg);
     } finally {
-      setIsGstSearching(false);
+      setSearching(false);
     }
   };
 
-  const handleGstinChange = (e) => {
+  const handleGstinChange = (e, target = 'billing') => {
     const val = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15);
+    if (target === 'shipping') {
+      setSameAsBillingDetails(false);
+      setShippingGstin(val);
+      setShippingGstSearchError('');
+      setFieldErrors(prev => ({ ...prev, shippingGstin: val ? validateCustomerGstin(val) : '' }));
+      if (val.length === 15 && !validateCustomerGstin(val)) {
+        handleGstLookup(val, 'shipping');
+      } else if (val.length < 15) {
+        setShippingGstSearchResult(null);
+      }
+      return;
+    }
     setCustomerGstin(val);
     setGstSearchError('');
     setFieldErrors(prev => ({ ...prev, customerGstin: val ? validateCustomerGstin(val) : '' }));
     if (val.length === 15 && !validateCustomerGstin(val)) {
-      handleGstLookup(val);
+      handleGstLookup(val, 'billing');
     } else if (val.length < 15) {
       setGstSearchResult(null);
     }
@@ -524,11 +576,18 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     setCustomerPhone(order.distributorPhone || '');
     setCustomerGstin(order.distributorGstin || '');
     setCustomerAddress(order.distributorAddress || '');
+    setShippingGstin(order.distributorGstin || '');
+    setShippingName(order.distributorCompany || order.distributorName || '');
+    setShippingPhone(order.distributorPhone || '');
     setShippingAddress(order.distributorAddress || '');
-    setSameAsBillingAddress(Boolean(order.distributorAddress));
+    setSameAsBillingDetails(Boolean(order.distributorAddress));
     setGstSearchResult(null);
     setGstSearchError('');
+    setShippingGstSearchResult(null);
+    setShippingGstSearchError('');
+    setTransporterName('');
     setVehicleNo('');
+    setDriverNumber('');
     setPaymentMethod('Credit');
     setB2bPaymentMode('FULL_CREDIT');
     setPartPaymentAmount('');
@@ -570,11 +629,18 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     setCustomerPhone('');
     setCustomerGstin('');
     setCustomerAddress('');
+    setShippingName('');
+    setShippingGstin('');
+    setShippingPhone('');
     setShippingAddress('');
-    setSameAsBillingAddress(false);
+    setSameAsBillingDetails(false);
     setGstSearchResult(null);
     setGstSearchError('');
+    setShippingGstSearchResult(null);
+    setShippingGstSearchError('');
+    setTransporterName('');
     setVehicleNo('');
+    setDriverNumber('');
     setPaymentRef('');
     setFieldErrors({});
     setPosError('');
@@ -737,6 +803,9 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     const phoneErr = validateCustomerPhone(customerPhone);
     const gstinErr = validateCustomerGstin(customerGstin);
     const vehicleErr = validateVehicleNo(vehicleNo);
+    const driverErr = validateOptionalPhone(driverNumber, 'driver phone number');
+    const shippingGstinErr = validateCustomerGstin(shippingGstin);
+    const shippingPhoneErr = validateOptionalPhone(shippingPhone, 'shipping phone number');
 
     // UTR validation based on Mode of Payment
     const isCredit = paymentMethod === 'Credit';
@@ -748,13 +817,16 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
       ? ''
       : validatePaymentRef(activeRefMethod, paymentRef);
 
-    if (nameErr || phoneErr || gstinErr || vehicleErr || refErr) {
-      const firstErr = nameErr || phoneErr || gstinErr || vehicleErr || refErr;
+    if (nameErr || phoneErr || gstinErr || vehicleErr || driverErr || shippingGstinErr || shippingPhoneErr || refErr) {
+      const firstErr = nameErr || phoneErr || gstinErr || vehicleErr || driverErr || shippingGstinErr || shippingPhoneErr || refErr;
       setFieldErrors({
         customerName: nameErr,
         customerPhone: phoneErr,
         customerGstin: gstinErr,
         vehicleNo: vehicleErr,
+        driverNumber: driverErr,
+        shippingGstin: shippingGstinErr,
+        shippingPhone: shippingPhoneErr,
         paymentRef: refErr
       });
       toast.error(firstErr);
@@ -762,12 +834,10 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
       return;
     }
 
-    // Clean phone number for database / SMS dispatch
-    let cleanPhone = customerPhone.replace(/\D/g, '');
-    if (cleanPhone.length === 12 && cleanPhone.startsWith('91')) {
-      cleanPhone = cleanPhone.slice(2);
-    }
-    const finalPhone = cleanPhone.length === 10 ? `+91${cleanPhone}` : customerPhone.trim();
+    // Clean phone numbers for database / SMS dispatch
+    const finalPhone = normalizeOptionalPhone(customerPhone);
+    const finalDriverPhone = normalizeOptionalPhone(driverNumber);
+    const finalShippingPhone = normalizeOptionalPhone(shippingPhone);
     const finalVehicle = vehicleNo.trim() ? vehicleNo.trim().toUpperCase().replace(/\s+/g, '-') : '';
 
     // Payment Settlement & Credit Calculations
@@ -819,8 +889,13 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
         customerPhone: finalPhone,
         customerGstin: customerGstin.trim().toUpperCase(),
         customerAddress: customerAddress.trim(),
+        shippingName: shippingName.trim(),
+        shippingGstin: shippingGstin.trim().toUpperCase(),
+        shippingPhone: finalShippingPhone,
         shippingAddress: shippingAddress.trim(),
+        transporterName: transporterName.trim(),
         vehicleNo: finalVehicle,
+        driverNumber: finalDriverPhone,
         locationId: selectedLocation,
         operatorName: currentOperatorName,
         items: cartItems,
@@ -843,8 +918,13 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
           customerPhone: finalPhone,
           customerGstin: customerGstin.trim().toUpperCase(),
           customerAddress: customerAddress.trim(),
+          shippingName: shippingName.trim(),
+          shippingGstin: shippingGstin.trim().toUpperCase(),
+          shippingPhone: finalShippingPhone,
           shippingAddress: shippingAddress.trim(),
+          transporterName: transporterName.trim(),
           vehicleNo: finalVehicle,
+          driverNumber: finalDriverPhone,
           location: locations.find(l => l.id === selectedLocation)?.name || '',
           operatorName: currentOperatorName,
           date: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }),
@@ -883,11 +963,18 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
         setCustomerPhone('');
         setCustomerGstin('');
         setCustomerAddress('');
+        setShippingName('');
+        setShippingGstin('');
+        setShippingPhone('');
         setShippingAddress('');
-        setSameAsBillingAddress(false);
+        setSameAsBillingDetails(false);
         setGstSearchResult(null);
         setGstSearchError('');
+        setShippingGstSearchResult(null);
+        setShippingGstSearchError('');
+        setTransporterName('');
         setVehicleNo('');
+        setDriverNumber('');
         setPaymentRef('');
         handleRemoveDiscount();
         setFieldErrors({});
@@ -1312,68 +1399,40 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
                   />
                 </div>
 
-                {/* Optional Billing Address & Shipping Address */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '12px' }}>
-                  <div className="ub-form-group" style={{ marginBottom: 0 }}>
-                    <label className="ub-label">
-                      <span>Billing Address (Optional)</span>
-                    </label>
-                    <textarea
-                      className="ub-textarea"
-                      rows={2}
-                      placeholder="Customer / Business billing address (auto-filled from GST if available)"
-                      value={customerAddress}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setCustomerAddress(val);
-                        if (sameAsBillingAddress) {
-                          setShippingAddress(val);
-                        }
-                      }}
-                      style={{ resize: 'vertical', minHeight: '62px' }}
-                    />
-                  </div>
-                  <div className="ub-form-group" style={{ marginBottom: 0 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', gap: '8px' }}>
-                      <label className="ub-label" style={{ marginBottom: 0 }}>
-                        <span>Shipping Address (Optional)</span>
-                      </label>
-                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: 'var(--text-link)', fontWeight: 600, cursor: 'pointer', margin: 0 }}>
-                        <input
-                          type="checkbox"
-                          checked={sameAsBillingAddress}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setSameAsBillingAddress(checked);
-                            if (checked) {
-                              setShippingAddress(customerAddress);
-                            }
-                          }}
-                        />
-                        Same as Address
-                      </label>
-                    </div>
-                    <textarea
-                      className="ub-textarea"
-                      rows={2}
-                      placeholder="Delivery / Shipping address (optional)"
-                      value={shippingAddress}
-                      onChange={(e) => {
-                        setShippingAddress(e.target.value);
-                        if (sameAsBillingAddress && e.target.value !== customerAddress) {
-                          setSameAsBillingAddress(false);
-                        }
-                      }}
-                      style={{ resize: 'vertical', minHeight: '62px' }}
-                    />
-                  </div>
+                {/* Optional Billing Address */}
+                <div className="ub-form-group" style={{ marginBottom: 0 }}>
+                  <label className="ub-label">
+                    <span>Billing Address (Optional)</span>
+                  </label>
+                  <textarea
+                    className="ub-textarea"
+                    rows={2}
+                    placeholder="Customer / Business billing address (auto-filled from GST if available)"
+                    value={customerAddress}
+                    onChange={(e) => setCustomerAddress(e.target.value)}
+                    style={{ resize: 'vertical', minHeight: '62px' }}
+                  />
                 </div>
 
-                {/* Vehicle No & Mode of Payment */}
-                <div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '12px', marginBottom: '12px' }}>
+                {/* Optional Transporter Details */}
+                <div style={{ backgroundColor: 'var(--bg-surface-secondary)', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                    <Truck size={15} color="var(--text-link)" />
+                    <span style={{ fontSize: '12.5px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      Transporter Details (Optional)
+                    </span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '12px' }}>
                     <Input
-                      label="Vehicle / Fleet Reg. No"
+                      label="Transporter Name (Optional)"
+                      placeholder="e.g. Kalinga Logistics"
+                      value={transporterName}
+                      onChange={(e) => setTransporterName(e.target.value)}
+                      maxLength={150}
+                      style={{ marginBottom: 0 }}
+                    />
+                    <Input
+                      label="Vehicle Number (Optional)"
                       placeholder="e.g. OD-05-AX-4892 (or leave blank)"
                       value={vehicleNo}
                       onChange={handleVehicleChange}
@@ -1382,56 +1441,192 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
                       maxLength={20}
                       style={{ marginBottom: 0 }}
                     />
-                    <div>
-                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px', color: 'var(--text-secondary)' }}>
-                        Mode of Payment
-                      </label>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
-                        {[
-                          { value: 'UPI', label: 'UPI / QR', icon: Sparkles },
-                          { value: 'Cash', label: 'Direct Cash', icon: DollarSign },
-                          { value: 'Bank Transfer', label: 'Bank Transfer', icon: Warehouse },
-                          { value: 'Credit', label: 'Revolving Credit', icon: CreditCard }
-                        ].map(m => {
-                          const isSel = paymentMethod === m.value;
-                          return (
-                            <button
-                              key={m.value}
-                              type="button"
-                              className="pos-payment-chip"
-                              onClick={() => {
-                                setPaymentMethod(m.value);
-                                if (m.value === 'Credit') {
-                                  setB2bPaymentMode('FULL_CREDIT');
-                                } else {
-                                  setB2bPaymentMode('FULL_PAID');
-                                }
-                                setFieldErrors(prev => ({ ...prev, paymentRef: '' }));
-                                setPosError('');
-                              }}
-                              style={{
-                                padding: '8px 10px',
-                                borderRadius: '6px',
-                                border: isSel ? '1.5px solid var(--text-link)' : '1px solid var(--border-medium)',
-                                backgroundColor: isSel ? 'rgba(0, 143, 224, 0.12)' : 'var(--bg-surface)',
-                                color: isSel ? 'var(--text-link)' : 'var(--text-secondary)',
-                                fontWeight: isSel ? 800 : 500,
-                                fontSize: '11px',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '6px',
-                                boxShadow: isSel ? '0 0 10px rgba(0, 143, 224, 0.15)' : 'none'
-                              }}
-                            >
-                              <m.icon size={13} color={isSel ? 'var(--text-link)' : 'var(--text-muted)'} />
-                              <span>{m.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                    <Input
+                      label="Driver Number (Optional)"
+                      placeholder="e.g. 9853675971"
+                      value={driverNumber}
+                      onChange={(e) => {
+                        const sanitized = e.target.value.replace(/[^\d\+\s\-]/g, '');
+                        setDriverNumber(sanitized);
+                        setFieldErrors(prev => ({ ...prev, driverNumber: validateOptionalPhone(sanitized, 'driver phone number') }));
+                      }}
+                      onBlur={() => setFieldErrors(prev => ({ ...prev, driverNumber: validateOptionalPhone(driverNumber, 'driver phone number') }))}
+                      error={fieldErrors.driverNumber}
+                      maxLength={15}
+                      style={{ marginBottom: 0 }}
+                    />
+                  </div>
+                </div>
+
+                {/* Optional Shipping Details */}
+                <div style={{ backgroundColor: 'var(--bg-surface-secondary)', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                      <Package size={15} color="var(--text-link)" />
+                      <span style={{ fontSize: '12.5px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                        Shipping Details (Optional)
+                      </span>
                     </div>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-link)', fontWeight: 700, cursor: 'pointer', margin: 0 }}>
+                      <input
+                        type="checkbox"
+                        checked={sameAsBillingDetails}
+                        onChange={(e) => setSameAsBillingDetails(e.target.checked)}
+                      />
+                      Same as Billing Details
+                    </label>
+                  </div>
+
+                  {/* Shipping GSTIN (Optional) */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', margin: 0 }}>
+                        Shipping GSTIN (Optional — Same or Separate from Billing)
+                      </label>
+                      {isShippingGstSearching && (
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-link)' }}>
+                          Fetching GST details...
+                        </span>
+                      )}
+                      {!isShippingGstSearching && shippingGstSearchResult && (
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: '#16A34A', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <CheckCircle2 size={13} />
+                          {shippingGstSearchResult.source === 'database' ? 'Verified from Database' : 'Verified via GST API'}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                      <div style={{ flex: 1 }}>
+                        <Input
+                          placeholder="e.g. 21AABCU9603R1ZM (optional)"
+                          value={shippingGstin}
+                          onChange={(e) => handleGstinChange(e, 'shipping')}
+                          onBlur={() => {
+                            if (shippingGstin.trim()) {
+                              const err = validateCustomerGstin(shippingGstin);
+                              setFieldErrors(prev => ({ ...prev, shippingGstin: err }));
+                              if (!err && !sameAsBillingDetails && !shippingGstSearchResult && !isShippingGstSearching) {
+                                handleGstLookup(shippingGstin, 'shipping');
+                              }
+                            }
+                          }}
+                          error={shippingGstSearchError || fieldErrors.shippingGstin}
+                          maxLength={15}
+                          style={{ marginBottom: 0, textTransform: 'uppercase', fontFamily: 'monospace' }}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="md"
+                        icon={Search}
+                        disabled={isShippingGstSearching || shippingGstin.trim().length < 15}
+                        onClick={() => handleGstLookup(shippingGstin, 'shipping')}
+                        style={{ height: '42px', flexShrink: 0 }}
+                      >
+                        {isShippingGstSearching ? 'Fetching...' : 'Fetch GST'}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Shipping Name & Phone */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '12px' }}>
+                    <Input
+                      label="Shipping Name (Optional)"
+                      placeholder="Consignee / Recipient Name"
+                      value={shippingName}
+                      onChange={(e) => {
+                        setSameAsBillingDetails(false);
+                        setShippingName(e.target.value);
+                      }}
+                      maxLength={150}
+                      style={{ marginBottom: 0 }}
+                    />
+                    <Input
+                      label="Shipping Phone No (Optional)"
+                      placeholder="e.g. 9853675971"
+                      value={shippingPhone}
+                      onChange={(e) => {
+                        setSameAsBillingDetails(false);
+                        const sanitized = e.target.value.replace(/[^\d\+\s\-]/g, '');
+                        setShippingPhone(sanitized);
+                        setFieldErrors(prev => ({ ...prev, shippingPhone: validateOptionalPhone(sanitized, 'shipping phone number') }));
+                      }}
+                      onBlur={() => setFieldErrors(prev => ({ ...prev, shippingPhone: validateOptionalPhone(shippingPhone, 'shipping phone number') }))}
+                      error={fieldErrors.shippingPhone}
+                      maxLength={15}
+                      style={{ marginBottom: 0 }}
+                    />
+                  </div>
+
+                  {/* Shipping Address */}
+                  <div className="ub-form-group" style={{ marginBottom: 0 }}>
+                    <label className="ub-label">
+                      <span>Shipping Address (Optional)</span>
+                    </label>
+                    <textarea
+                      className="ub-textarea"
+                      rows={2}
+                      placeholder="Delivery / Shipping address (optional)"
+                      value={shippingAddress}
+                      onChange={(e) => {
+                        setSameAsBillingDetails(false);
+                        setShippingAddress(e.target.value);
+                      }}
+                      style={{ resize: 'vertical', minHeight: '62px' }}
+                    />
+                  </div>
+                </div>
+
+                {/* Mode of Payment */}
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px', color: 'var(--text-secondary)' }}>
+                    Mode of Payment
+                  </label>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: '8px' }}>
+                    {[
+                      { value: 'UPI', label: 'UPI / QR', icon: Sparkles },
+                      { value: 'Cash', label: 'Direct Cash', icon: DollarSign },
+                      { value: 'Bank Transfer', label: 'Bank Transfer', icon: Warehouse },
+                      { value: 'Credit', label: 'Revolving Credit', icon: CreditCard }
+                    ].map(m => {
+                      const isSel = paymentMethod === m.value;
+                      return (
+                        <button
+                          key={m.value}
+                          type="button"
+                          className="pos-payment-chip"
+                          onClick={() => {
+                            setPaymentMethod(m.value);
+                            if (m.value === 'Credit') {
+                              setB2bPaymentMode('FULL_CREDIT');
+                            } else {
+                              setB2bPaymentMode('FULL_PAID');
+                            }
+                            setFieldErrors(prev => ({ ...prev, paymentRef: '' }));
+                            setPosError('');
+                          }}
+                          style={{
+                            padding: '10px 10px',
+                            borderRadius: '6px',
+                            border: isSel ? '1.5px solid var(--text-link)' : '1px solid var(--border-medium)',
+                            backgroundColor: isSel ? 'rgba(0, 143, 224, 0.12)' : 'var(--bg-surface)',
+                            color: isSel ? 'var(--text-link)' : 'var(--text-secondary)',
+                            fontWeight: isSel ? 800 : 500,
+                            fontSize: '11.5px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                            boxShadow: isSel ? '0 0 10px rgba(0, 143, 224, 0.15)' : 'none'
+                          }}
+                        >
+                          <m.icon size={14} color={isSel ? 'var(--text-link)' : 'var(--text-muted)'} />
+                          <span>{m.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 

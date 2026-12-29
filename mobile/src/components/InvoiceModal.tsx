@@ -181,13 +181,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ visible, onClose, in
               <View style={styles.infoPanel}>
                 <Text style={styles.panelTitle}>BILLED TO / RECIPIENT DETAILS</Text>
                 <InfoRow label="Customer Name:" value={invoice.customerName || 'Valued Customer'} />
-                {!!invoice.vehicleNumber && (
-                  <InfoRow
-                    label="Vehicle Reg No:"
-                    value={invoice.vehicleNumber.toUpperCase()}
-                    valueStyle={styles.monoBlue}
-                  />
-                )}
                 {!!invoice.customerPhone && <InfoRow label="Mobile / Phone:" value={invoice.customerPhone} />}
                 {!!invoice.customerGstin && (
                   <InfoRow
@@ -198,9 +191,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ visible, onClose, in
                 )}
                 {!!invoice.customerAddress && (
                   <InfoRow label="Billing Address:" value={invoice.customerAddress} />
-                )}
-                {!!invoice.shippingAddress && (
-                  <InfoRow label="Shipping Address:" value={invoice.shippingAddress} />
                 )}
                 <InfoRow
                   label="Payment Mode:"
@@ -216,6 +206,57 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ visible, onClose, in
                   </View>
                 </View>
               </View>
+
+              {/* Transporter Details */}
+              {(() => {
+                const rawVeh = String(invoice.vehicleNumber || '').trim();
+                const cleanVeh = /^(counter sale|direct counter sale)$/i.test(rawVeh) ? '' : rawVeh;
+                if (!invoice.transporterName && !cleanVeh && !invoice.driverNumber) return null;
+                return (
+                  <View style={styles.infoPanel}>
+                    <Text style={styles.panelTitle}>TRANSPORTER DETAILS</Text>
+                    {!!invoice.transporterName && (
+                      <InfoRow label="Transporter Name:" value={invoice.transporterName} />
+                    )}
+                    {!!cleanVeh && (
+                      <InfoRow
+                        label="Vehicle Number:"
+                        value={cleanVeh.toUpperCase()}
+                        valueStyle={styles.monoBlue}
+                      />
+                    )}
+                    {!!invoice.driverNumber && (
+                      <InfoRow label="Driver Number:" value={invoice.driverNumber} />
+                    )}
+                  </View>
+                );
+              })()}
+
+              {/* Shipping Details */}
+              {Boolean(
+                invoice.shippingName ||
+                  invoice.shippingGstin ||
+                  invoice.shippingPhone ||
+                  invoice.shippingAddress
+              ) && (
+                <View style={styles.infoPanel}>
+                  <Text style={styles.panelTitle}>SHIPPING DETAILS</Text>
+                  {!!invoice.shippingName && <InfoRow label="Name:" value={invoice.shippingName} />}
+                  {!!invoice.shippingGstin && (
+                    <InfoRow
+                      label="GSTIN:"
+                      value={invoice.shippingGstin.toUpperCase()}
+                      valueStyle={styles.monoBlue}
+                    />
+                  )}
+                  {!!invoice.shippingPhone && (
+                    <InfoRow label="Phone No:" value={invoice.shippingPhone} />
+                  )}
+                  {!!invoice.shippingAddress && (
+                    <InfoRow label="Shipping Address:" value={invoice.shippingAddress} />
+                  )}
+                </View>
+              )}
 
               {/* Items Table */}
               <View style={styles.tableWrap}>

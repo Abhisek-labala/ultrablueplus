@@ -67,17 +67,25 @@ export const PosBillingScreen = () => {
   // Search
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Customer & Payment fields
+  // Customer, Transporter & Shipping fields
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerGstin, setCustomerGstin] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
+  const [transporterName, setTransporterName] = useState('');
+  const [vehicleNo, setVehicleNo] = useState('');
+  const [driverNumber, setDriverNumber] = useState('');
+  const [shippingName, setShippingName] = useState('');
+  const [shippingGstin, setShippingGstin] = useState('');
+  const [shippingPhone, setShippingPhone] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
-  const [sameAsBillingAddress, setSameAsBillingAddress] = useState(false);
+  const [sameAsBillingDetails, setSameAsBillingDetails] = useState(false);
   const [isGstSearching, setIsGstSearching] = useState(false);
   const [gstSearchResult, setGstSearchResult] = useState<any>(null);
   const [gstSearchError, setGstSearchError] = useState('');
-  const [vehicleNo, setVehicleNo] = useState('');
+  const [isShippingGstSearching, setIsShippingGstSearching] = useState(false);
+  const [shippingGstSearchResult, setShippingGstSearchResult] = useState<any>(null);
+  const [shippingGstSearchError, setShippingGstSearchError] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMode>('UPI');
   const [paymentRef, setPaymentRef] = useState('');
   const [cashTendered, setCashTendered] = useState('');
@@ -209,11 +217,18 @@ export const PosBillingScreen = () => {
     setCustomerPhone(order.distributor_phone || '');
     setCustomerGstin(order.distributor_gstin || '');
     setCustomerAddress(order.distributor_address || '');
+    setShippingGstin(order.distributor_gstin || '');
+    setShippingName(order.distributor_company || order.distributor_name || '');
+    setShippingPhone(order.distributor_phone || '');
     setShippingAddress(order.distributor_address || '');
-    setSameAsBillingAddress(Boolean(order.distributor_address));
+    setSameAsBillingDetails(Boolean(order.distributor_address));
     setGstSearchResult(null);
     setGstSearchError('');
+    setShippingGstSearchResult(null);
+    setShippingGstSearchError('');
+    setTransporterName('');
     setVehicleNo('');
+    setDriverNumber('');
     setPaymentMethod('Credit');
     setPaymentRef('');
 
@@ -253,34 +268,56 @@ export const PosBillingScreen = () => {
     setCustomerPhone('');
     setCustomerGstin('');
     setCustomerAddress('');
+    setShippingName('');
+    setShippingGstin('');
+    setShippingPhone('');
     setShippingAddress('');
-    setSameAsBillingAddress(false);
+    setSameAsBillingDetails(false);
     setGstSearchResult(null);
     setGstSearchError('');
+    setShippingGstSearchResult(null);
+    setShippingGstSearchError('');
+    setTransporterName('');
     setVehicleNo('');
+    setDriverNumber('');
     setPaymentMethod('UPI');
     setPaymentRef('');
   };
 
   const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i;
 
-  const handleGstLookup = async (gstinToQuery?: string) => {
-    const rawGstin = String(gstinToQuery ?? customerGstin ?? '').trim().toUpperCase();
+  useEffect(() => {
+    if (!sameAsBillingDetails) return;
+    setShippingGstin(customerGstin);
+    setShippingName(customerName);
+    setShippingPhone(customerPhone);
+    setShippingAddress(customerAddress);
+    setShippingGstSearchError('');
+    setShippingGstSearchResult(null);
+  }, [sameAsBillingDetails, customerGstin, customerName, customerPhone, customerAddress]);
+
+  const handleGstLookup = async (gstinToQuery?: string, target: 'billing' | 'shipping' = 'billing') => {
+    const isShipping = target === 'shipping';
+    const rawGstin = String(gstinToQuery ?? (isShipping ? shippingGstin : customerGstin) ?? '').trim().toUpperCase();
+    const setSearching = isShipping ? setIsShippingGstSearching : setIsGstSearching;
+    const setResult = isShipping ? setShippingGstSearchResult : setGstSearchResult;
+    const setError = isShipping ? setShippingGstSearchError : setGstSearchError;
+
     if (!rawGstin || rawGstin.length !== 15 || !GSTIN_REGEX.test(rawGstin)) {
       const msg = 'GSTIN must be 15 valid characters (e.g. 21AABCU9603R1ZM).';
-      setGstSearchError(msg);
-      setGstSearchResult(null);
+      setError(msg);
+      setResult(null);
       return;
     }
 
-    setGstSearchError('');
-    setIsGstSearching(true);
+    setError('');
+    setSearching(true);
     try {
       const res = await DistributorAPI.verifyGst(rawGstin);
       if (res && res.success) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setGstSearchResult(res);
-        setGstSearchError('');
+        setResult(res);
+        setError('');
 
         const autoName =
           res.data?.trade_name ||
@@ -297,29 +334,32 @@ export const PosBillingScreen = () => {
           res.data?.address ||
           res.distributor?.address ||
           '';
-
-        if (autoName) setCustomerName(autoName);
-        if (autoPhoneRaw) {
+        const clean10 = (() => {
+          if (!autoPhoneRaw) return '';
           const digits = String(autoPhoneRaw).replace(/\D/g, '');
-          const clean10 = digits.length >= 10 ? digits.slice(-10) : digits;
-          setCustomerPhone(clean10);
-        }
-        if (autoAddress) {
-          setCustomerAddress(autoAddress);
-          if (sameAsBillingAddress) {
-            setShippingAddress(autoAddress);
-          }
+          return digits.length >= 10 ? digits.slice(-10) : digits;
+        })();
+
+        if (isShipping) {
+          setSameAsBillingDetails(false);
+          if (autoName) setShippingName(autoName);
+          if (clean10) setShippingPhone(clean10);
+          if (autoAddress) setShippingAddress(autoAddress);
+        } else {
+          if (autoName) setCustomerName(autoName);
+          if (clean10) setCustomerPhone(clean10);
+          if (autoAddress) setCustomerAddress(autoAddress);
         }
       } else {
-        setGstSearchResult(null);
-        setGstSearchError(res?.message || 'GST verification failed.');
+        setResult(null);
+        setError(res?.message || 'GST verification failed.');
       }
     } catch (err: any) {
-      setGstSearchResult(null);
+      setResult(null);
       const msg = err.response?.data?.message || err.message || 'GST verification failed.';
-      setGstSearchError(msg);
+      setError(msg);
     } finally {
-      setIsGstSearching(false);
+      setSearching(false);
     }
   };
 
@@ -518,10 +558,10 @@ export const PosBillingScreen = () => {
       return;
     }
 
-    const trimmedPhone = customerPhone.trim();
-    let finalPhone = '';
-    if (trimmedPhone.length > 0) {
-      const cleanDigits = trimmedPhone.replace(/\D/g, '');
+    const validateOptionalMobile = (raw: string, label: string): { ok: boolean; normalized: string } => {
+      const trimmed = raw.trim();
+      if (!trimmed) return { ok: true, normalized: '' };
+      const cleanDigits = trimmed.replace(/\D/g, '');
       const normalized10 =
         cleanDigits.length === 12 && cleanDigits.startsWith('91')
           ? cleanDigits.slice(2)
@@ -530,13 +570,22 @@ export const PosBillingScreen = () => {
       if (!/^[6-9]\d{9}$/.test(normalized10)) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         Alert.alert(
-          'Invalid Mobile',
-          'Please enter a valid 10-digit customer mobile number starting with 6-9, or leave it blank.'
+          `Invalid ${label}`,
+          `Please enter a valid 10-digit ${label.toLowerCase()} starting with 6-9, or leave it blank.`
         );
-        return;
+        return { ok: false, normalized: '' };
       }
-      finalPhone = `+91${normalized10}`;
-    }
+      return { ok: true, normalized: `+91${normalized10}` };
+    };
+
+    const customerPhoneCheck = validateOptionalMobile(customerPhone, 'Customer Mobile');
+    if (!customerPhoneCheck.ok) return;
+    const driverPhoneCheck = validateOptionalMobile(driverNumber, 'Driver Number');
+    if (!driverPhoneCheck.ok) return;
+    const shippingPhoneCheck = validateOptionalMobile(shippingPhone, 'Shipping Phone');
+    if (!shippingPhoneCheck.ok) return;
+
+    const finalPhone = customerPhoneCheck.normalized;
 
     const trimmedGstin = customerGstin.trim().toUpperCase();
     if (trimmedGstin.length > 0 && !GSTIN_REGEX.test(trimmedGstin)) {
@@ -544,6 +593,16 @@ export const PosBillingScreen = () => {
       Alert.alert(
         'Invalid GSTIN',
         'Please enter a valid 15-character GSTIN (e.g. 21AABCU9603R1ZM), or leave it blank.'
+      );
+      return;
+    }
+
+    const trimmedShippingGstin = shippingGstin.trim().toUpperCase();
+    if (trimmedShippingGstin.length > 0 && !GSTIN_REGEX.test(trimmedShippingGstin)) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        'Invalid Shipping GSTIN',
+        'Please enter a valid 15-character Shipping GSTIN (e.g. 21AABCU9603R1ZM), or leave it blank.'
       );
       return;
     }
@@ -571,10 +630,15 @@ export const PosBillingScreen = () => {
         customer_phone: finalPhone,
         customer_gstin: trimmedGstin || null,
         customer_address: customerAddress.trim() || null,
+        shipping_name: shippingName.trim() || null,
+        shipping_gstin: trimmedShippingGstin || null,
+        shipping_phone: shippingPhoneCheck.normalized || null,
         shipping_address: shippingAddress.trim() || null,
+        transporter_name: transporterName.trim() || null,
         vehicle_number: vehicleNo.trim()
           ? vehicleNo.trim().toUpperCase().replace(/\s+/g, '-')
-          : 'Direct Counter Sale',
+          : null,
+        driver_number: driverPhoneCheck.normalized || null,
         location_id: selectedLocationId,
         operator_name: user?.name || 'Sales Operator',
         payment_method: effectivePaymentMethod,
@@ -617,8 +681,13 @@ export const PosBillingScreen = () => {
         customerPhone: payload.customer_phone,
         customerGstin: payload.customer_gstin || undefined,
         customerAddress: payload.customer_address || undefined,
+        shippingName: payload.shipping_name || undefined,
+        shippingGstin: payload.shipping_gstin || undefined,
+        shippingPhone: payload.shipping_phone || undefined,
         shippingAddress: payload.shipping_address || undefined,
-        vehicleNumber: payload.vehicle_number,
+        transporterName: payload.transporter_name || undefined,
+        vehicleNumber: payload.vehicle_number || undefined,
+        driverNumber: payload.driver_number || undefined,
         operatorName: user?.name || 'Duty Operator',
         depotLocation: depotName,
         paymentMethod: effectivePaymentMethod,
@@ -646,11 +715,18 @@ export const PosBillingScreen = () => {
       setCustomerPhone('');
       setCustomerGstin('');
       setCustomerAddress('');
+      setShippingName('');
+      setShippingGstin('');
+      setShippingPhone('');
       setShippingAddress('');
-      setSameAsBillingAddress(false);
+      setSameAsBillingDetails(false);
       setGstSearchResult(null);
       setGstSearchError('');
+      setShippingGstSearchResult(null);
+      setShippingGstSearchError('');
+      setTransporterName('');
       setVehicleNo('');
+      setDriverNumber('');
       setCustomerName('');
       setCartItems([]);
       setCashTendered('');
@@ -1154,6 +1230,42 @@ export const PosBillingScreen = () => {
             />
           </View>
 
+          <TextInput
+            style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text }]}
+            placeholder="Customer Name"
+            placeholderTextColor={colors.textMuted}
+            value={customerName}
+            onChangeText={setCustomerName}
+          />
+
+          {/* Optional Billing Address */}
+          <TextInput
+            style={[
+              styles.textarea,
+              { backgroundColor: colors.background, borderColor: colors.border, color: colors.text },
+            ]}
+            placeholder="Billing Address (Optional — auto-filled from GST if available)"
+            placeholderTextColor={colors.textMuted}
+            value={customerAddress}
+            onChangeText={setCustomerAddress}
+            multiline
+            numberOfLines={2}
+            textAlignVertical="top"
+          />
+        </View>
+
+        {/* 4. Optional Transporter Details */}
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>4. Transporter Details (Optional)</Text>
+
+          <TextInput
+            style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text }]}
+            placeholder="Transporter Name (Optional)"
+            placeholderTextColor={colors.textMuted}
+            value={transporterName}
+            onChangeText={setTransporterName}
+          />
+
           <View style={[styles.twoCol, isSmallPhone && { flexDirection: 'column' }]}>
             <TextInput
               style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text }, !isSmallPhone && { flex: 1 }]}
@@ -1165,56 +1277,127 @@ export const PosBillingScreen = () => {
             />
             <TextInput
               style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text }, !isSmallPhone && { flex: 1 }]}
-              placeholder="Customer Name"
+              placeholder="Driver Number (Optional)"
               placeholderTextColor={colors.textMuted}
-              value={customerName}
-              onChangeText={setCustomerName}
+              value={driverNumber}
+              onChangeText={setDriverNumber}
+              keyboardType="phone-pad"
+              maxLength={10}
             />
           </View>
+        </View>
 
-          {/* Optional Billing Address & Shipping Address Textareas */}
-          <TextInput
-            style={[
-              styles.textarea,
-              { backgroundColor: colors.background, borderColor: colors.border, color: colors.text },
-            ]}
-            placeholder="Billing Address (Optional — auto-filled from GST if available)"
-            placeholderTextColor={colors.textMuted}
-            value={customerAddress}
-            onChangeText={(val) => {
-              setCustomerAddress(val);
-              if (sameAsBillingAddress) {
-                setShippingAddress(val);
-              }
-            }}
-            multiline
-            numberOfLines={2}
-            textAlignVertical="top"
-          />
-
+        {/* 5. Optional Shipping Details */}
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.shippingHeaderRow}>
-            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-              Shipping Address (Optional)
-            </Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>5. Shipping Details (Optional)</Text>
             <TouchableOpacity
               style={styles.sameAddrToggle}
-              onPress={() => {
-                const next = !sameAsBillingAddress;
-                setSameAsBillingAddress(next);
-                if (next) {
-                  setShippingAddress(customerAddress);
-                }
-              }}
+              onPress={() => setSameAsBillingDetails((prev) => !prev)}
               activeOpacity={0.75}
             >
               <Ionicons
-                name={sameAsBillingAddress ? 'checkbox' : 'square-outline'}
-                size={16}
-                color={sameAsBillingAddress ? colors.accent : colors.textSecondary}
+                name={sameAsBillingDetails ? 'checkbox' : 'square-outline'}
+                size={18}
+                color={sameAsBillingDetails ? colors.accent : colors.textSecondary}
               />
-              <Text style={[styles.sameAddrText, { color: colors.accent }]}>Same as Address</Text>
+              <Text style={[styles.sameAddrText, { color: colors.accent }]}>Same as Billing</Text>
             </TouchableOpacity>
           </View>
+
+          <View style={styles.gstBlock}>
+            <View style={styles.gstLabelRow}>
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                Shipping GSTIN (Optional)
+              </Text>
+              {isShippingGstSearching && (
+                <Text style={[styles.gstStatusText, { color: colors.accent }]}>Fetching GST...</Text>
+              )}
+              {!isShippingGstSearching && shippingGstSearchResult && (
+                <Text style={[styles.gstStatusText, { color: '#16A34A' }]}>
+                  ✓ {shippingGstSearchResult.source === 'database' ? 'Found in DB' : 'Verified'}
+                </Text>
+              )}
+            </View>
+            <View style={styles.gstInputRow}>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    flex: 1,
+                    backgroundColor: colors.background,
+                    borderColor: shippingGstSearchError ? colors.danger : colors.border,
+                    color: colors.text,
+                    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+                  },
+                ]}
+                placeholder="15-char Shipping GSTIN (optional)"
+                placeholderTextColor={colors.textMuted}
+                value={shippingGstin}
+                maxLength={15}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                onChangeText={(text) => {
+                  setSameAsBillingDetails(false);
+                  const val = text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15);
+                  setShippingGstin(val);
+                  setShippingGstSearchError('');
+                  if (val.length === 15 && GSTIN_REGEX.test(val)) {
+                    handleGstLookup(val, 'shipping');
+                  } else if (val.length < 15) {
+                    setShippingGstSearchResult(null);
+                  }
+                }}
+              />
+              <TouchableOpacity
+                style={[
+                  styles.gstFetchBtn,
+                  (isShippingGstSearching || shippingGstin.trim().length < 15) && { opacity: 0.5 },
+                ]}
+                disabled={isShippingGstSearching || shippingGstin.trim().length < 15}
+                onPress={() => handleGstLookup(shippingGstin, 'shipping')}
+                activeOpacity={0.85}
+              >
+                {isShippingGstSearching ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Ionicons name="search" size={14} color="#FFFFFF" />
+                    <Text style={styles.gstFetchBtnText}>Fetch</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+            {!!shippingGstSearchError && (
+              <Text style={[styles.gstErrText, { color: colors.danger }]}>{shippingGstSearchError}</Text>
+            )}
+          </View>
+
+          <View style={[styles.twoCol, isSmallPhone && { flexDirection: 'column' }]}>
+            <TextInput
+              style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text }, !isSmallPhone && { flex: 1 }]}
+              placeholder="Shipping Name (Optional)"
+              placeholderTextColor={colors.textMuted}
+              value={shippingName}
+              onChangeText={(val) => {
+                setSameAsBillingDetails(false);
+                setShippingName(val);
+              }}
+            />
+            <TextInput
+              style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text }, !isSmallPhone && { flex: 1 }]}
+              placeholder="Shipping Phone (Optional)"
+              placeholderTextColor={colors.textMuted}
+              value={shippingPhone}
+              onChangeText={(val) => {
+                setSameAsBillingDetails(false);
+                setShippingPhone(val);
+              }}
+              keyboardType="phone-pad"
+              maxLength={10}
+            />
+          </View>
+
           <TextInput
             style={[
               styles.textarea,
@@ -1224,10 +1407,8 @@ export const PosBillingScreen = () => {
             placeholderTextColor={colors.textMuted}
             value={shippingAddress}
             onChangeText={(val) => {
+              setSameAsBillingDetails(false);
               setShippingAddress(val);
-              if (sameAsBillingAddress && val !== customerAddress) {
-                setSameAsBillingAddress(false);
-              }
             }}
             multiline
             numberOfLines={2}
@@ -1235,9 +1416,9 @@ export const PosBillingScreen = () => {
           />
         </View>
 
-        {/* 5. All 4 Payment Modes */}
+        {/* 6. All 4 Payment Modes */}
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>4. Mode of Payment</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>6. Mode of Payment</Text>
           <View style={styles.payGrid}>
             {PAYMENT_MODES.map((m) => {
               const active = paymentMethod === m.value;

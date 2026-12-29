@@ -77,8 +77,13 @@ export const SalesHistoryScreen = () => {
       customerPhone: inv.customer_phone || '',
       customerGstin: inv.customer_gstin || undefined,
       customerAddress: inv.customer_address || undefined,
+      shippingName: inv.shipping_name || undefined,
+      shippingGstin: inv.shipping_gstin || undefined,
+      shippingPhone: inv.shipping_phone || undefined,
       shippingAddress: inv.shipping_address || undefined,
+      transporterName: inv.transporter_name || undefined,
       vehicleNumber: inv.vehicle_number,
+      driverNumber: inv.driver_number || undefined,
       operatorName: inv.operator_name,
       depotLocation: inv.location_name,
       paymentMethod: inv.payment_method || 'CASH',
@@ -133,6 +138,8 @@ export const SalesHistoryScreen = () => {
         i.customer_name?.toLowerCase().includes(q) ||
         i.customer_phone?.toLowerCase().includes(q) ||
         i.customer_gstin?.toLowerCase().includes(q) ||
+        i.transporter_name?.toLowerCase().includes(q) ||
+        i.shipping_name?.toLowerCase().includes(q) ||
         i.vehicle_number?.toLowerCase().includes(q) ||
         i.invoice_number?.toLowerCase().includes(q)
     );
