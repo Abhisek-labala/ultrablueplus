@@ -702,6 +702,30 @@ a:hover {
   .login-page-container {
     padding: 12px 8px 24px 8px !important;
   }
+
+  .invoice-header-left {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .invoice-header-left .ub-logo-container {
+    width: 100% !important;
+  }
+
+  .invoice-header-left img {
+    width: 100% !important;
+    height: 54px !important;
+    object-fit: fill !important;
+  }
+
+  .invoice-statutory-box {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin-left: 0 !important;
+    text-align: left !important;
+  }
 }
 
 /* Extra Small Smartphones (< 480px) */
@@ -713,6 +737,10 @@ a:hover {
 
   .ub-btn {
     font-size: 12px !important;
+  }
+
+  .invoice-header-left img {
+    height: 48px !important;
   }
 }
 

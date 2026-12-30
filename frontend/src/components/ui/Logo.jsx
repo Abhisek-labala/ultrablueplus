@@ -9,7 +9,7 @@ import React from 'react';
  * - "+" in warm amber gold
  * - "DIESEL EXHAUST FLUID" subtitle with industrial rule lines
  */
-export const Logo = ({ size = 'medium', variant = 'dark', subtitle = true, className = '', useImage = true, fullWidth = false }) => {
+export const Logo = ({ size = 'medium', variant = 'dark', subtitle = true, className = '', useImage = true, fullWidth = false, stretch = false }) => {
   const heights = {
     small: '32px',
     medium: '44px',
@@ -33,10 +33,10 @@ export const Logo = ({ size = 'medium', variant = 'dark', subtitle = true, class
         src="/images/ultrablue_brand_logo.png"
         alt="UltraBlue+ Diesel Exhaust Fluid"
         style={{
-          height: fullWidth ? 'auto' : imgHeight,
+          height: stretch ? imgHeight : (fullWidth ? 'auto' : imgHeight),
           width: fullWidth ? '100%' : 'auto',
           maxWidth: '100%',
-          objectFit: 'contain',
+          objectFit: stretch ? 'fill' : 'contain',
           filter: isLightBg
             ? 'drop-shadow(0 2px 8px rgba(0, 40, 100, 0.15))'
             : 'drop-shadow(0 2px 12px rgba(0, 180, 255, 0.3))',

@@ -333,9 +333,9 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
         }
         const headerLeft = node.querySelector('.invoice-header-left');
         if (headerLeft) {
-          headerLeft.style.flex = '0 0 34%';
-          headerLeft.style.width = '34%';
-          headerLeft.style.maxWidth = '34%';
+          headerLeft.style.flex = '0 0 58%';
+          headerLeft.style.width = '58%';
+          headerLeft.style.maxWidth = '58%';
           headerLeft.style.minWidth = '0';
           const logoWrap = headerLeft.querySelector('.ub-logo-container');
           if (logoWrap) {
@@ -345,8 +345,9 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
           const logoImg = headerLeft.querySelector('img');
           if (logoImg) {
             logoImg.style.width = '100%';
-            logoImg.style.height = 'auto';
+            logoImg.style.height = '58px';
             logoImg.style.maxWidth = '100%';
+            logoImg.style.objectFit = 'fill';
           }
         }
         const refStrip = node.querySelector('.invoice-page-ref-strip');
@@ -724,9 +725,9 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                 margin-bottom: 8px !important;
               }
               .invoice-header-left {
-                flex: 0 0 34% !important;
-                width: 34% !important;
-                max-width: 34% !important;
+                flex: 0 0 58% !important;
+                width: 58% !important;
+                max-width: 58% !important;
                 min-width: 0 !important;
               }
               .invoice-header-left .ub-logo-container {
@@ -735,8 +736,9 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
               }
               .invoice-header-left img {
                 width: 100% !important;
-                height: auto !important;
+                height: 58px !important;
                 max-width: 100% !important;
+                object-fit: fill !important;
               }
               .invoice-info-grid {
                 display: grid !important;
@@ -925,9 +927,9 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                 <td style={{ padding: 0 }}>
                   {/* Single-Row Header: Left ~1/3 Logo + Small Company Info | Right GST & Statutory Details */}
                   <div className="invoice-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #0056D2', paddingBottom: '12px', marginBottom: '12px', flexWrap: 'wrap', gap: '12px' }}>
-                    {/* Left 1/3: Logo + Small Company Name */}
-                    <div className="invoice-header-left" style={{ flex: '0 1 34%', minWidth: '210px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
-                      <Logo size="medium" variant="light" subtitle={true} fullWidth={true} />
+                    {/* Left: Stretched Logo + Small Company Name */}
+                    <div className="invoice-header-left" style={{ flex: '0 1 58%', minWidth: '240px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
+                      <Logo size="large" variant="light" subtitle={true} fullWidth={true} stretch={true} />
                       <h2 style={{ margin: '2px 0 0 0', fontSize: '12.5px', fontWeight: 800, color: '#15803D', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
                         {companyData.name}
                       </h2>

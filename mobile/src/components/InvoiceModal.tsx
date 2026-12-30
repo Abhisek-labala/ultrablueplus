@@ -137,7 +137,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ visible, onClose, in
                   <Image
                     source={require('../../assets/images/ultrablue_brand_logo.png')}
                     style={styles.brandLogoImg}
-                    resizeMode="contain"
+                    resizeMode="stretch"
                   />
                   <Text style={styles.companyNameGreen}>{COMPANY_INFO.name}</Text>
                 </View>
@@ -518,23 +518,21 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   companyHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'column',
+    alignItems: 'stretch',
     borderBottomWidth: 2,
     borderBottomColor: '#0056D2',
     paddingBottom: 10,
     gap: 8,
   },
   companyHeaderLeft: {
-    width: '38%',
+    width: '100%',
     alignItems: 'flex-start',
     gap: 2,
   },
   brandLogoImg: {
     width: '100%',
-    height: undefined,
-    aspectRatio: 932 / 219,
+    height: 44,
   },
   companyNameGreen: {
     fontSize: 10.5,
@@ -544,20 +542,20 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   statutoryBox: {
-    flex: 1,
+    width: '100%',
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 6,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 6,
-    alignItems: 'flex-end',
+    alignItems: 'flex-start',
     gap: 2,
   },
   statutoryLine: {
     fontSize: 10,
     color: '#475569',
-    textAlign: 'right',
+    textAlign: 'left',
   },
   statutoryGstin: {
     fontWeight: '800',
@@ -566,7 +564,7 @@ const styles = StyleSheet.create({
   statutoryMeta: {
     fontSize: 8.5,
     color: '#64748B',
-    textAlign: 'right',
+    textAlign: 'left',
   },
   stampBand: {
     backgroundColor: '#0056D2',

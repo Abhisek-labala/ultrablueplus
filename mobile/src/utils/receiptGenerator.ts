@@ -306,9 +306,9 @@ export const generateReceiptHtml = (
             margin-bottom: 8px;
           }
           .invoice-header-left {
-            flex: 0 0 34%;
-            width: 34%;
-            max-width: 34%;
+            flex: 0 0 58%;
+            width: 58%;
+            max-width: 58%;
           }
           .brand-title {
             font-size: 12px;
@@ -481,7 +481,7 @@ export const generateReceiptHtml = (
             <div class="invoice-header-left">
               ${
                 logos.brandLogoUri
-                  ? `<img src="${logos.brandLogoUri}" alt="${COMPANY_INFO.brandName}" style="width: 100%; height: auto; object-fit: contain; display: block;" />`
+                  ? `<img src="${logos.brandLogoUri}" alt="${COMPANY_INFO.brandName}" style="width: 100%; height: 58px; object-fit: fill; display: block;" />`
                   : `<div class="brand-title" style="color: #0056D2;">${COMPANY_INFO.brandName}</div>`
               }
               <div class="brand-title">${COMPANY_INFO.name}</div>
