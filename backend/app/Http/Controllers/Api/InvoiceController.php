@@ -781,12 +781,12 @@ class InvoiceController extends Controller
             background-color: #0056D2;
             color: #ffffff;
             font-weight: bold;
-            font-size: 11px;
-            margin: 12px 0 8px 0;
+            font-size: 10.5px;
+            margin: 8px 0 6px 0;
             border-radius: 4px;
         }
         .band-table td {
-            padding: 7px 14px;
+            padding: 6px 12px;
             color: #ffffff;
             vertical-align: middle;
         }
@@ -796,7 +796,7 @@ class InvoiceController extends Controller
             color: #0056D2;
             font-size: 8.5px;
             font-weight: bold;
-            padding: 2.5px 10px;
+            padding: 2px 10px;
             border-radius: 12px;
             letter-spacing: 0.02em;
         }
@@ -804,33 +804,33 @@ class InvoiceController extends Controller
             background-color: #f1f5f9;
             border: 1px solid #cbd5e1;
             border-radius: 4px;
-            margin-bottom: 12px;
+            margin-bottom: 8px;
             font-size: 8.5px;
             color: #334155;
         }
         .ref-strip td {
-            padding: 5px 10px;
+            padding: 4px 10px;
         }
         .info-box {
             background-color: #f8fafc;
             border: 1px solid #e2e8f0;
             border-radius: 5px;
-            padding: 10px 12px;
-            font-size: 9px;
+            padding: 7px 10px;
+            font-size: 8.5px;
             vertical-align: top;
-            line-height: 1.55;
+            line-height: 1.4;
         }
         .box-title {
-            font-size: 9px;
+            font-size: 8.5px;
             font-weight: bold;
             color: #0056D2;
             text-transform: uppercase;
             border-bottom: 1px solid #e2e8f0;
-            padding-bottom: 4px;
-            margin-bottom: 6px;
+            padding-bottom: 3px;
+            margin-bottom: 4px;
         }
         .items-table {
-            margin: 14px 0;
+            margin: 10px 0;
             border: 1px solid #cbd5e1;
         }
         .items-table thead {
@@ -845,19 +845,19 @@ class InvoiceController extends Controller
             font-size: 8.5px;
             font-weight: bold;
             text-transform: uppercase;
-            padding: 9px 10px;
+            padding: 7px 9px;
             border: none;
         }
         .items-table td {
-            padding: 10px 10px;
+            padding: 7px 9px;
             border-bottom: 1px solid #e2e8f0;
-            font-size: 9.5px;
+            font-size: 9px;
         }
         .summary-block {
             page-break-inside: avoid;
-            margin-top: 14px;
+            margin-top: 10px;
             border-top: 1px solid #cbd5e1;
-            padding-top: 12px;
+            padding-top: 8px;
         }
         .summary-table td {
             padding: 3.5px 0;
@@ -877,9 +877,9 @@ class InvoiceController extends Controller
         }
         .footer-table {
             page-break-inside: avoid;
-            margin-top: 20px;
+            margin-top: 12px;
             border-top: 1.5px solid #0056D2;
-            padding-top: 10px;
+            padding-top: 7px;
         }
         .footer-table td {
             vertical-align: bottom;
@@ -888,14 +888,15 @@ class InvoiceController extends Controller
         }
         .promo-banner {
             page-break-inside: avoid;
-            margin-top: 34px;
+            margin-top: 12px;
             border-top: 1px dashed #cbd5e1;
-            padding-top: 16px;
+            padding-top: 8px;
             text-align: center;
         }
         .promo-banner img {
             width: 100%;
             height: auto;
+            max-height: 120px;
             display: block;
             margin: 0 auto;
             border-radius: 6px;
@@ -925,11 +926,8 @@ class InvoiceController extends Controller
         </table>
     </div>
 
-    <table class="wrapper-table">
-        <tr>
-            <td class="main-cell">
-                <!-- Single-Row Official Company Header: Left Stretched Logo + Small Company Info | Right GST Details -->
-                <table style="border-bottom: 2px solid #0056D2; padding-bottom: 8px;">
+        <!-- Single-Row Official Company Header: Left Stretched Logo + Small Company Info | Right GST Details -->
+        <table style="border-bottom: 2px solid #0056D2; padding-bottom: 6px;">
                     <tr>
                         <td width="58%" style="vertical-align: middle; text-align: left; padding-right: 10px;">
                             {$ultraBlueLogoImgTag}
@@ -1082,9 +1080,6 @@ class InvoiceController extends Controller
                     </tr>
                 </table>
                 {$footerBannerHtml}
-            </td>
-        </tr>
-    </table>
 </body>
 </html>
 HTML;
