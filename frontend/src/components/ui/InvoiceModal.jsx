@@ -293,13 +293,38 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
     }, 4000);
   };
 
-  // High-Resolution Direct PDF Download (Pixel-Perfect A4 Desktop Layout, Multi-Page Aware)
+  // Direct Real A4 PDF Download via Backend Dompdf (selectable text), with html2canvas fallback
   const handleDownloadPdf = async () => {
-    const original = invoicePrintRef.current;
-    if (!original) return;
-
     setIsGeneratingPdf(true);
     try {
+      const invoiceId = invoice?.invoice_number || invoice?.invoiceNumber || invoice?.id || invNo;
+      if (invoiceId) {
+        try {
+          const pdfUrl = `${API_BASE_URL}/invoices/${encodeURIComponent(invoiceId)}/pdf`;
+          const res = await fetch(pdfUrl, {
+            method: 'GET',
+            headers: { Accept: 'application/pdf' }
+          });
+          const contentType = (res.headers.get('content-type') || '').toLowerCase();
+          if (res.ok && contentType.includes('application/pdf')) {
+            const blob = await res.blob();
+            const blobUrl = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = blobUrl;
+            link.download = `Tax_Invoice_${invNo || 'UltraBlue'}.pdf`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+            return;
+          }
+        } catch (backendErr) {
+          console.warn('Backend PDF download failed, falling back to client render:', backendErr);
+        }
+      }
+
+      const original = invoicePrintRef.current;
+      if (!original) return;
       const A4_WIDTH_PX = 794;
       const MARGIN_X = 8;
       const MARGIN_Y = 8;
