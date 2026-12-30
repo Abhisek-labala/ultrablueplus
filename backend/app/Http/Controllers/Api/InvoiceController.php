@@ -487,7 +487,7 @@ class InvoiceController extends Controller
         $brandName = $companySettings['brand'] ?? 'UltraBlue+ Diesel Exhaust Fluid (DEF)';
         $gstin = $companySettings['gstin'] ?? '21AABCU9603R1ZM';
         $cin = $companySettings['cin'] ?? 'U23209OR2026PTC048912';
-        $phone = $invoice->location_phone ?: ($companySettings['phone'] ?? '+91 9853675971');
+        $phone = $companySettings['sales_hotline'] ?? ($companySettings['phone'] ?? ($invoice->location_phone ?: '+91 9853675971'));
         $email = $companySettings['email'] ?? 'ayush.greenenergy1@gmail.com';
         $state = strtoupper($invoice->location_state ?: ($companySettings['state'] ?? 'ODISHA'));
         $stateCode = $companySettings['state_code'] ?? '21';
@@ -538,10 +538,15 @@ class InvoiceController extends Controller
         $ultraBlueLogoDataUri = file_exists($ultraBlueLogoPath) ? ('data:image/png;base64,' . base64_encode(file_get_contents($ultraBlueLogoPath))) : '';
         $ultraBlueLogoImgTag = $ultraBlueLogoDataUri ? "<img src=\"{$ultraBlueLogoDataUri}\" alt=\"UltraBlue+ Diesel Exhaust Fluid\" style=\"width: 100%; height: 58px; object-fit: fill; display: block;\">" : "";
 
-        // Recipient optional GSTIN & billing address
+        // Recipient optional phone, GSTIN & billing address
+        $customerNameVal = htmlspecialchars(trim((string) ($invoice->customer_name ?? 'Valued Customer')), ENT_QUOTES, 'UTF-8');
+        $customerPhoneVal = !empty($invoice->customer_phone) ? htmlspecialchars(trim($invoice->customer_phone), ENT_QUOTES, 'UTF-8') : '';
         $customerGstinVal = !empty($invoice->customer_gstin) ? htmlspecialchars(strtoupper(trim($invoice->customer_gstin)), ENT_QUOTES, 'UTF-8') : '';
         $customerAddressVal = !empty($invoice->customer_address) ? nl2br(htmlspecialchars(trim($invoice->customer_address), ENT_QUOTES, 'UTF-8')) : '';
         $recipientExtraRows = '';
+        if ($customerPhoneVal !== '') {
+            $recipientExtraRows .= "<tr><td style=\"color: #64748b;\">Mobile / Phone:</td><td><strong>{$customerPhoneVal}</strong></td></tr>";
+        }
         if ($customerGstinVal !== '') {
             $recipientExtraRows .= "<tr><td style=\"color: #64748b;\">GSTIN:</td><td><strong style=\"font-family: monospace; color: #0056D2;\">{$customerGstinVal}</strong></td></tr>";
         }
@@ -615,13 +620,17 @@ class InvoiceController extends Controller
                 </table>";
         }
 
+        $refStripVehicleHtml = $vehicleVal !== ''
+            ? "<td align=\"right\"><strong>Vehicle:</strong> {$vehicleVal}</td>"
+            : '';
+
         // Ayush Green Energy Logo for PDF Slip
         $logoPath = public_path('images/ayush_green_energy_logo.jpg');
         if (!file_exists($logoPath)) {
             $logoPath = base_path('../frontend/public/images/ayush_green_energy_logo.jpg');
         }
         $logoDataUri = file_exists($logoPath) ? ('data:image/jpeg;base64,' . base64_encode(file_get_contents($logoPath))) : '';
-        $logoImgTag = $logoDataUri ? "<img src=\"{$logoDataUri}\" alt=\"Ayush Green Energy\" style=\"height: 44px; width: auto; object-fit: contain;\">" : "";
+        $logoImgTag = $logoDataUri ? "<img src=\"{$logoDataUri}\" alt=\"Ayush Green Energy\" style=\"width: 62px; height: auto; display: block;\">" : "";
 
         // Admin-configured Invoice Footer Banner (Advertisement)
         $footerImageRaw = trim((string) ($companySettings['invoice_footer_image'] ?? ''));
@@ -640,9 +649,21 @@ class InvoiceController extends Controller
                 }
             }
             $footerBannerHtml = "
-                <div style=\"margin-top: 12px; border-top: 1px dashed #cbd5e1; padding-top: 10px; text-align: center;\">
-                    <img src=\"{$footerImgSrc}\" alt=\"Promotional Banner\" style=\"max-width: 100%; max-height: 82px; width: auto; height: auto; display: inline-block; border-radius: 4px;\">
+                <div class=\"promo-banner\">
+                    <img src=\"{$footerImgSrc}\" alt=\"Promotional Banner\">
                 </div>";
+        }
+
+        // Format Round Off color to match Print view
+        if (abs($roundOffVal) > 0.001) {
+            $sign = $roundOffVal >= 0 ? '+' : '-';
+            $roundOffColor = $roundOffVal >= 0 ? '#16a34a' : '#d97706';
+            $valFormatted = number_format(abs($roundOffVal), 2);
+            $roundOffHtml = "
+                                <tr>
+                                    <td style=\"color: #64748b;\">Round Off:</td>
+                                    <td align=\"right\"><strong style=\"color: {$roundOffColor};\">{$sign} ₹ {$valFormatted}</strong></td>
+                                </tr>";
         }
 
         $itemsHtml = '';
@@ -659,15 +680,15 @@ class InvoiceController extends Controller
                 : "Pack: {$item->pack_size} | SKU: {$item->sku}";
             $itemsHtml .= "
                 <tr style='background-color: {$bg};'>
-                    <td style='text-align: center; padding: 8px 8px; border-bottom: 1px solid #e2e8f0;'>{$sno}</td>
-                    <td style='padding: 8px 8px; border-bottom: 1px solid #e2e8f0;'>
-                        <strong style='color: #0f172a; font-size: 11px;'>{$item->product_name}</strong>
-                        <div style='font-size: 9px; color: #0284c7; margin-top: 2px;'>{$metaLine}</div>
+                    <td style='text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; color: #64748b;'>{$sno}</td>
+                    <td style='padding: 9px 10px; border-bottom: 1px solid #e2e8f0;'>
+                        <strong style='color: #0f172a; font-size: 10.5px;'>{$item->product_name}</strong>
+                        <div style='font-size: 8.5px; color: #0284c7; margin-top: 2px; font-weight: bold;'>{$metaLine}</div>
                     </td>
-                    <td style='text-align: center; padding: 8px 8px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-size: 10px;'>{$hsn}</td>
-                    <td style='text-align: center; padding: 8px 8px; border-bottom: 1px solid #e2e8f0; font-weight: bold; color: #0369a1;'>{$qty}</td>
-                    <td style='text-align: right; padding: 8px 8px; border-bottom: 1px solid #e2e8f0;'>₹ {$unitPrice}</td>
-                    <td style='text-align: right; padding: 8px 8px; border-bottom: 1px solid #e2e8f0; font-weight: bold;'>₹ {$lineTotal}</td>
+                    <td style='text-align: center; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-size: 9.5px; font-weight: bold;'>{$hsn}</td>
+                    <td style='text-align: center; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; font-weight: bold; color: #0369a1;'>{$qty}</td>
+                    <td style='text-align: right; padding: 9px 10px; border-bottom: 1px solid #e2e8f0;'>₹ {$unitPrice}</td>
+                    <td style='text-align: right; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; font-weight: bold;'>₹ {$lineTotal}</td>
                 </tr>
             ";
             $sno++;
@@ -704,7 +725,7 @@ class InvoiceController extends Controller
             $termsHtml .= "{$num}. {$term}<br>";
         }
 
-        // Clean, standard A4 printable and Dompdf-compatible HTML document
+        // Clean, standard A4 printable and Dompdf-compatible HTML document (matching web Print layout)
         $html = <<<HTML
 <!DOCTYPE html>
 <html>
@@ -714,121 +735,196 @@ class InvoiceController extends Controller
     <style>
         @page {
             size: a4 portrait;
-            margin: 8mm 10mm;
-        }
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'DejaVu Sans', sans-serif;
+            margin: 18pt 20pt 44pt 20pt;
         }
         body {
             background-color: #ffffff;
             color: #0f172a;
+            font-family: 'DejaVu Sans', sans-serif;
             font-size: 9.5px;
-            line-height: 1.35;
+            line-height: 1.45;
             margin: 0;
             padding: 0;
         }
         table {
             width: 100%;
             border-collapse: collapse;
+            table-layout: fixed;
+            margin: 0;
+            padding: 0;
         }
-        .wrapper-table {
-            width: 100%;
-            border: 1.5px solid #0056D2;
-            border-radius: 6px;
+        td, th {
+            word-wrap: break-word;
+            overflow-wrap: break-word;
         }
         .main-cell {
-            padding: 12px 14px;
+            padding: 0;
         }
         .brand-title {
-            font-size: 11.5px;
+            font-size: 12px;
             font-weight: bold;
             color: #15803d;
-            line-height: 1.2;
-            margin-top: 3px;
+            line-height: 1.25;
+            margin-top: 4px;
         }
         .statutory-box {
             background-color: #f8fafc;
             border: 1px solid #e2e8f0;
-            border-radius: 4px;
-            padding: 6px 10px;
+            border-radius: 6px;
+            padding: 8px 12px;
             text-align: right;
             font-size: 9px;
             color: #334155;
-            line-height: 1.4;
+            line-height: 1.5;
         }
         .band-table {
             background-color: #0056D2;
             color: #ffffff;
             font-weight: bold;
-            font-size: 10px;
-            margin: 10px 0;
+            font-size: 11px;
+            margin: 12px 0 8px 0;
+            border-radius: 4px;
         }
         .band-table td {
-            padding: 5px 10px;
+            padding: 7px 14px;
             color: #ffffff;
+            vertical-align: middle;
+        }
+        .origin-pill {
+            display: inline-block;
+            background-color: #ffffff;
+            color: #0056D2;
+            font-size: 8.5px;
+            font-weight: bold;
+            padding: 2.5px 10px;
+            border-radius: 12px;
+            letter-spacing: 0.02em;
+        }
+        .ref-strip {
+            background-color: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            margin-bottom: 12px;
+            font-size: 8.5px;
+            color: #334155;
+        }
+        .ref-strip td {
+            padding: 5px 10px;
         }
         .info-box {
             background-color: #f8fafc;
             border: 1px solid #e2e8f0;
-            border-radius: 4px;
-            padding: 8px 10px;
-            font-size: 9.5px;
+            border-radius: 5px;
+            padding: 10px 12px;
+            font-size: 9px;
             vertical-align: top;
-            line-height: 1.45;
+            line-height: 1.55;
         }
         .box-title {
-            font-size: 9.5px;
+            font-size: 9px;
             font-weight: bold;
             color: #0056D2;
             text-transform: uppercase;
             border-bottom: 1px solid #e2e8f0;
-            padding-bottom: 3px;
-            margin-bottom: 5px;
+            padding-bottom: 4px;
+            margin-bottom: 6px;
         }
         .items-table {
-            margin: 10px 0;
+            margin: 14px 0;
             border: 1px solid #cbd5e1;
+        }
+        .items-table thead {
+            display: table-header-group;
+        }
+        .items-table tr {
+            page-break-inside: avoid;
         }
         .items-table th {
             background-color: #0056D2;
             color: #ffffff;
-            font-size: 9px;
+            font-size: 8.5px;
             font-weight: bold;
             text-transform: uppercase;
-            padding: 6px 8px;
+            padding: 9px 10px;
             border: none;
         }
         .items-table td {
-            padding: 6px 8px;
+            padding: 10px 10px;
             border-bottom: 1px solid #e2e8f0;
             font-size: 9.5px;
         }
+        .summary-block {
+            page-break-inside: avoid;
+            margin-top: 14px;
+            border-top: 1px solid #cbd5e1;
+            padding-top: 12px;
+        }
         .summary-table td {
-            padding: 2.5px 0;
-            font-size: 10px;
+            padding: 3.5px 0;
+            font-size: 9.5px;
         }
         .grand-total-table {
             background-color: #0056D2;
             color: #ffffff;
             font-weight: bold;
             font-size: 13px;
-            margin-top: 5px;
+            margin-top: 9px;
+            border-radius: 6px;
         }
         .grand-total-table td {
-            padding: 6px 8px;
+            padding: 10px 14px;
             color: #ffffff;
+        }
+        .footer-table {
+            page-break-inside: avoid;
+            margin-top: 20px;
+            border-top: 1.5px solid #0056D2;
+            padding-top: 10px;
         }
         .footer-table td {
             vertical-align: bottom;
             font-size: 8.5px;
             color: #64748b;
         }
+        .promo-banner {
+            page-break-inside: avoid;
+            margin-top: 34px;
+            border-top: 1px dashed #cbd5e1;
+            padding-top: 16px;
+            text-align: center;
+        }
+        .promo-banner img {
+            width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+            border-radius: 6px;
+        }
+        .page-footer {
+            position: fixed;
+            bottom: -30pt;
+            left: 0;
+            right: 0;
+            height: 22pt;
+            border-top: 1.5px solid #0056D2;
+            padding-top: 5pt;
+            font-size: 8px;
+            color: #475569;
+        }
     </style>
 </head>
 <body>
+    <!-- Fixed bottom footer shown on every PDF page (matches Print view) -->
+    <div class="page-footer">
+        <table>
+            <tr>
+                <td width="53%" align="left"><strong style="color: #0056D2;">{$companyName}</strong> &bull; GSTIN: {$gstin} &bull; ISO 22241 &amp; IS 17042 Certified</td>
+                <td width="27%" align="center">Subject to Odisha Jurisdiction &bull; E. &amp; O.E.</td>
+                <td width="20%" align="right"><strong style="color: #0056D2;">Invoice #{$invoice->invoice_number}</strong></td>
+            </tr>
+        </table>
+    </div>
+
     <table class="wrapper-table">
         <tr>
             <td class="main-cell">
@@ -839,11 +935,11 @@ class InvoiceController extends Controller
                             {$ultraBlueLogoImgTag}
                             <div class="brand-title">{$companyName}</div>
                         </td>
-                        <td width="4%"></td>
-                        <td width="38%" align="right" style="vertical-align: middle;">
+                        <td width="3%"></td>
+                        <td width="39%" align="right" style="vertical-align: middle;">
                             <div class="statutory-box">
-                                <div><span style="color: #64748b;">GSTIN:</span> <strong style="font-family: monospace; color: #0056D2;">{$gstin}</strong></div>
-                                <div><span style="color: #64748b;">Helpline:</span> {$phone}</div>
+                                <div><span style="color: #64748b;">GSTIN:</span> <strong style="font-family: monospace; color: #0056D2; font-size: 9.5px;">{$gstin}</strong></div>
+                                <div style="margin-top: 2px;"><span style="color: #64748b;">Helpline:</span> {$phone}</div>
                                 <div><span style="color: #64748b;">Email:</span> {$email}</div>
                             </div>
                         </td>
@@ -853,8 +949,18 @@ class InvoiceController extends Controller
                 <!-- Banner -->
                 <table class="band-table">
                     <tr>
-                        <td align="left" style="color: #ffffff; font-weight: bold;">TAX INVOICE &amp; DISPENSING SLIP</td>
-                        <td align="right" style="color: #ffffff; font-weight: bold;">ORIGINAL FOR RECIPIENT</td>
+                        <td width="64%" align="left" style="color: #ffffff; font-weight: bold; letter-spacing: 0.04em;">TAX INVOICE &amp; DISPENSING SLIP</td>
+                        <td width="36%" align="right"><span class="origin-pill">&#10003; ORIGINAL FOR RECIPIENT</span></td>
+                    </tr>
+                </table>
+
+                <!-- Compact Reference Strip (matches Print view) -->
+                <table class="ref-strip">
+                    <tr>
+                        <td align="left"><strong>Invoice No:</strong> <span style="color: #0056D2; font-family: monospace; font-weight: bold;">{$invoice->invoice_number}</span></td>
+                        <td align="center"><strong>Date:</strong> {$dateFormatted}</td>
+                        <td align="right"><strong>Customer:</strong> {$customerNameVal}</td>
+                        {$refStripVehicleHtml}
                     </tr>
                 </table>
 
@@ -863,8 +969,8 @@ class InvoiceController extends Controller
                     <tr>
                         <td width="49%" class="info-box">
                             <div class="box-title">Invoice &amp; Dispensing Info</div>
-                            <table style="font-size: 9.5px;">
-                                <tr><td style="color: #64748b; width: 90px;">Invoice No:</td><td><strong style="color: #0056D2; font-family: monospace;">{$invoice->invoice_number}</strong></td></tr>
+                            <table style="font-size: 8.5px;">
+                                <tr><td width="38%" style="color: #64748b;">Invoice No:</td><td width="62%"><strong style="color: #0056D2; font-family: monospace;">{$invoice->invoice_number}</strong></td></tr>
                                 <tr><td style="color: #64748b;">Date &amp; Time:</td><td><strong>{$dateFormatted}</strong></td></tr>
                                 <tr><td style="color: #64748b;">Depot / Hub:</td><td><strong>{$invoice->location_name}</strong></td></tr>
                                 <tr><td style="color: #64748b;">POS Terminal:</td><td><strong>{$invoice->operator_name}</strong></td></tr>
@@ -874,12 +980,11 @@ class InvoiceController extends Controller
                         <td width="2%"></td>
                         <td width="49%" class="info-box">
                             <div class="box-title">Billed To / Recipient Details</div>
-                            <table style="font-size: 9.5px;">
-                                <tr><td style="color: #64748b; width: 100px;">Customer Name:</td><td><strong style="color: #0f172a;">{$invoice->customer_name}</strong></td></tr>
-                                <tr><td style="color: #64748b;">Contact Mobile:</td><td><strong>{$invoice->customer_phone}</strong></td></tr>
+                            <table style="font-size: 8.5px;">
+                                <tr><td width="38%" style="color: #64748b;">Customer Name:</td><td width="62%"><strong style="color: #0f172a;">{$customerNameVal}</strong></td></tr>
                                 {$recipientExtraRows}
-                                <tr><td style="color: #64748b;">Payment Method:</td><td><strong style="color: #059669;">{$invoice->payment_method}</strong></td></tr>
-                                <tr><td style="color: #64748b;">Payment Status:</td><td><span style="display: inline-block; background-color: #dcfce7; color: #166534; font-weight: bold; font-size: 8.5px; padding: 1px 6px; border-radius: 3px;">{$invoice->payment_status}</span></td></tr>
+                                <tr><td style="color: #64748b;">Payment Mode:</td><td><strong style="color: #059669;">{$invoice->payment_method}</strong></td></tr>
+                                <tr><td style="color: #64748b;">Payment Status:</td><td><span style="display: inline-block; background-color: #dcfce7; color: #166534; font-weight: bold; font-size: 8px; padding: 1px 6px; border-radius: 3px;">{$invoice->payment_status}</span></td></tr>
                             </table>
                         </td>
                     </tr>
@@ -890,12 +995,12 @@ class InvoiceController extends Controller
                 <table class="items-table">
                     <thead>
                         <tr>
-                            <th width="5%" style="text-align: center;">#</th>
-                            <th style="text-align: left;">Description of Goods / Packaging</th>
-                            <th width="14%" style="text-align: center;">HSN Code</th>
-                            <th width="10%" style="text-align: center;">Qty</th>
-                            <th width="16%" style="text-align: right;">Rate / Unit (₹)</th>
-                            <th width="18%" style="text-align: right;">Total Value (₹)</th>
+                            <th width="5%" style="text-align: left;">#</th>
+                            <th width="42%" style="text-align: left;">Description of Goods / Packaging</th>
+                            <th width="13%" style="text-align: center;">HSN Code</th>
+                            <th width="8%" style="text-align: center;">Qty</th>
+                            <th width="16%" style="text-align: right;">Rate/Unit (₹)</th>
+                            <th width="16%" style="text-align: right;">Total Value (₹)</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -904,70 +1009,72 @@ class InvoiceController extends Controller
                 </table>
 
                 <!-- Bottom Summary & Totals -->
-                <table style="margin-top: 8px; border-top: 1px solid #cbd5e1; padding-top: 8px;">
-                    <tr>
-                        <td width="55%" style="vertical-align: top; padding-right: 12px;">
-                            <div style="font-size: 9px; color: #64748b; margin-bottom: 2px;">Invoice Amount (in words):</div>
-                            <div style="font-size: 9.5px; font-weight: bold; color: #0f172a; background-color: #f8fafc; padding: 6px 8px; border-radius: 4px; border: 1px solid #e2e8f0;">
-                                {$amountInWords}
-                            </div>
+                <div class="summary-block">
+                    <table>
+                        <tr>
+                            <td width="51%" style="vertical-align: top; padding-right: 14px;">
+                                <div style="font-size: 8.5px; color: #64748b; margin-bottom: 4px;">Invoice Amount (in words):</div>
+                                <div style="font-size: 8.5px; font-weight: bold; color: #0f172a; background-color: #f8fafc; padding: 7px 9px; border-radius: 5px; border: 1px solid #e2e8f0;">
+                                    {$amountInWords}
+                                </div>
 
-                            <div style="margin-top: 8px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 6px 8px;">
-                                <table style="width: 100%; border: none; margin: 0;">
+                                <div style="margin-top: 10px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 5px; padding: 7px 10px;">
+                                    <table style="width: 100%; border: none; margin: 0;">
+                                        <tr>
+                                            <td width="24%" style="vertical-align: middle; padding: 0;">
+                                                {$logoImgTag}
+                                            </td>
+                                            <td width="76%" style="vertical-align: middle; padding-left: 8px; font-size: 8px; color: #475569; line-height: 1.4;">
+                                                <strong style="color: #15803d; font-size: 9px; display: block; margin-bottom: 2px;">{$manufacturerName}</strong>
+                                                Manufacturer of Genuine DEF &bull; ISO 22241 &amp; BIS Certified AUS 32 Fleet Solution
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </td>
+                            <td width="49%" style="vertical-align: top; padding-left: 6px;">
+                                <table class="summary-table">
                                     <tr>
-                                        <td width="55" style="vertical-align: middle; padding: 0;">
-                                            {$logoImgTag}
-                                        </td>
-                                        <td style="vertical-align: middle; padding-left: 8px; font-size: 8px; color: #475569; line-height: 1.35;">
-                                            <strong style="color: #15803d; font-size: 9.5px; display: block; margin-bottom: 2px;">{$manufacturerName}</strong>
-                                            Manufacturer of Genuine DEF &bull; ISO 22241 &amp; BIS Certified AUS 32 Fleet Solution
-                                        </td>
+                                        <td width="62%" style="color: #64748b;">Gross Subtotal:</td>
+                                        <td width="38%" align="right"><strong>₹ {$subtotalFormatted}</strong></td>
+                                    </tr>
+                                    {$discountRowHtml}
+                                    <tr style="border-top: 1px dashed #e2e8f0;">
+                                        <td style="color: #64748b; padding-top: 3px;">Total Taxable Value:</td>
+                                        <td align="right" style="padding-top: 3px;"><strong>₹ {$taxableFormatted}</strong></td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color: #64748b;">Central GST (CGST @ {$cgstPercent}%):</td>
+                                        <td align="right"><strong>₹ {$cgstFormatted}</strong></td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color: #64748b;">State GST (SGST @ {$sgstPercent}%):</td>
+                                        <td align="right"><strong>₹ {$sgstFormatted}</strong></td>
+                                    </tr>
+                                    {$roundOffHtml}
+                                </table>
+
+                                <table class="grand-total-table">
+                                    <tr>
+                                        <td width="56%" style="color: #ffffff; text-transform: uppercase; font-size: 9px;">Grand Total (INR):</td>
+                                        <td width="44%" align="right" style="color: #ffffff; font-size: 12.5px;">₹ {$grandTotalFormatted}</td>
                                     </tr>
                                 </table>
-                            </div>
-                        </td>
-                        <td width="45%" style="vertical-align: top;">
-                            <table class="summary-table">
-                                <tr>
-                                    <td style="color: #64748b;">Gross Subtotal:</td>
-                                    <td align="right"><strong>₹ {$subtotalFormatted}</strong></td>
-                                </tr>
-                                {$discountRowHtml}
-                                <tr style="border-top: 1px dashed #e2e8f0;">
-                                    <td style="color: #64748b; padding-top: 3px;">Total Taxable Value:</td>
-                                    <td align="right" style="padding-top: 3px;"><strong>₹ {$taxableFormatted}</strong></td>
-                                </tr>
-                                <tr>
-                                    <td style="color: #64748b;">Central GST (CGST @ {$cgstPercent}%):</td>
-                                    <td align="right"><strong>₹ {$cgstFormatted}</strong></td>
-                                </tr>
-                                <tr>
-                                    <td style="color: #64748b;">State GST (SGST @ {$sgstPercent}%):</td>
-                                    <td align="right"><strong>₹ {$sgstFormatted}</strong></td>
-                                </tr>
-                                {$roundOffHtml}
-                            </table>
-
-                            <table class="grand-total-table">
-                                <tr>
-                                    <td style="color: #ffffff; text-transform: uppercase; font-size: 10px;">Grand Total (INR):</td>
-                                    <td align="right" style="color: #ffffff; font-size: 13.5px;">₹ {$grandTotalFormatted}</td>
-                                </tr>
-                            </table>
-                        </td>
-                    </tr>
-                </table>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
 
                 <!-- Signatory & Declarations -->
-                <table class="footer-table" style="margin-top: 14px; border-top: 1.5px solid #0056D2; padding-top: 6px;">
+                <table class="footer-table">
                     <tr>
-                        <td width="65%">
-                            <strong>Statutory Declaration:</strong> We declare that this invoice shows the actual price of the goods described and all particulars are true and correct.<br>
+                        <td width="64%" style="padding-right: 12px;">
+                            <strong>Statutory Declaration:</strong> We declare that this invoice shows actual price of the goods described and all particulars are true and correct.<br>
                             <span style="color: #0056D2; font-weight: bold;">This is a computer-generated tax invoice verified by {$companyName} billing engine.</span>
                         </td>
-                        <td width="35%" align="right">
-                            <div style="font-weight: bold; color: #0056D2; font-size: 10px;">{$invoice->operator_name}</div>
-                            <div style="font-size: 8px; color: #64748b;">Billing Executive &bull; {$companyName}</div>
+                        <td width="36%" align="right">
+                            <div style="font-weight: bold; color: #0056D2; font-size: 9.5px;">{$invoice->operator_name}</div>
+                            <div style="font-size: 7.5px; color: #64748b; margin-top: 1px;">Billing Executive &bull; {$companyName}</div>
                             <div style="margin-top: 14px; border-top: 1px solid #94a3b8; padding-top: 2px; font-size: 7.5px; color: #475569;">
                                 Authorized Signatory
                             </div>
@@ -992,12 +1099,26 @@ HTML;
             $options = new \Dompdf\Options();
             $options->set('isRemoteEnabled', true);
             $options->set('defaultFont', 'DejaVu Sans');
-            $options->set('dpi', 120);
+            $options->set('dpi', 96);
 
             $dompdf = new \Dompdf\Dompdf($options);
             $dompdf->loadHtml($html, 'UTF-8');
             $dompdf->setPaper('a4', 'portrait');
             $dompdf->render();
+
+            // Render "Page X of Y" at the bottom-right corner to match Print view
+            $canvas = $dompdf->getCanvas();
+            $font = $dompdf->getFontMetrics()->getFont('DejaVu Sans', 'bold');
+            $pageWidth = $canvas->get_width();
+            $pageHeight = $canvas->get_height();
+            $canvas->page_text(
+                $pageWidth - 72,
+                $pageHeight - 16,
+                'Page {PAGE_NUM} of {PAGE_COUNT}',
+                $font,
+                8,
+                [0, 86 / 255, 210 / 255]
+            );
 
             $filename = "{$invoice->invoice_number}.pdf";
             $disposition = $request->query('inline') ? 'inline' : 'attachment';
@@ -1079,10 +1200,10 @@ HTML;
             $no = floor($no / $divider);
             $i += ($divider == 10) ? 1 : 2;
             if ($number) {
-                $plural = (($counter = count($str)) && $number > 9) ? 's' : null;
+                $counter = count($str);
                 $hundred = ($counter == 1 && !empty($str[0])) ? ' and ' : null;
-                $str[] = ($number < 21) ? $words[$number] . ' ' . $digits[$counter] . $plural . ' ' . $hundred
-                    : $words[floor($number / 10) * 10] . ' ' . $words[$number % 10] . ' ' . $digits[$counter] . $plural . ' ' . $hundred;
+                $str[] = ($number < 21) ? $words[$number] . ' ' . $digits[$counter] . ' ' . $hundred
+                    : $words[floor($number / 10) * 10] . ' ' . $words[$number % 10] . ' ' . $digits[$counter] . ' ' . $hundred;
             } else {
                 $str[] = null;
             }

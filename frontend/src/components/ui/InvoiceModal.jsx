@@ -344,8 +344,8 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
         node.style.boxSizing = 'border-box';
         node.style.padding = '14px 18px';
         node.style.margin = '0';
-        node.style.border = '1.5px solid #0056D2';
-        node.style.borderRadius = '8px';
+        node.style.border = 'none';
+        node.style.borderRadius = '0';
         node.style.boxShadow = 'none';
         node.style.backgroundColor = '#FFFFFF';
         node.style.fontSize = '10.5px';
