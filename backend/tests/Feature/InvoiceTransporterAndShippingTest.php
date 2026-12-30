@@ -130,6 +130,9 @@ class InvoiceTransporterAndShippingTest extends TestCase
         $htmlResponse = $this->get("/api/invoices/{$invoiceNumber}/pdf?format=html");
         $htmlResponse->assertStatus(200);
         $html = $htmlResponse->getContent();
+        $this->assertStringContainsString('width="35%"', $html);
+        $this->assertStringContainsString('AYUSH GREEN ENERGY', $html);
+        $this->assertStringNotContainsString('plant-address', $html);
         $this->assertStringContainsString('Invoice &amp; Dispensing Info', $html);
         $this->assertStringContainsString('Billed To / Recipient Details', $html);
         $this->assertStringNotContainsString('Transporter Details', $html);
@@ -184,6 +187,9 @@ class InvoiceTransporterAndShippingTest extends TestCase
         $htmlResponse->assertStatus(200);
         $html = $htmlResponse->getContent();
 
+        $this->assertStringContainsString('width="35%"', $html);
+        $this->assertStringContainsString('AYUSH GREEN ENERGY', $html);
+        $this->assertStringNotContainsString('plant-address', $html);
         $this->assertStringContainsString('Invoice &amp; Dispensing Info', $html);
         $this->assertStringContainsString('Billed To / Recipient Details', $html);
         $this->assertStringContainsString('Transporter Details', $html);

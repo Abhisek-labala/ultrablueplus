@@ -321,20 +321,33 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
         node.style.fontSize = '10.5px';
         node.style.lineHeight = '1.35';
 
-        const logoCenterRow = node.querySelector('.invoice-logo-center-row');
-        if (logoCenterRow) {
-          logoCenterRow.style.display = 'flex';
-          logoCenterRow.style.justifyContent = 'center';
-          logoCenterRow.style.alignItems = 'center';
-          logoCenterRow.style.paddingBottom = '6px';
-        }
         const headerRow = node.querySelector('.invoice-header-row');
         if (headerRow) {
           headerRow.style.display = 'flex';
           headerRow.style.flexWrap = 'nowrap';
           headerRow.style.justifyContent = 'space-between';
+          headerRow.style.alignItems = 'center';
+          headerRow.style.gap = '12px';
           headerRow.style.paddingBottom = '8px';
           headerRow.style.marginBottom = '8px';
+        }
+        const headerLeft = node.querySelector('.invoice-header-left');
+        if (headerLeft) {
+          headerLeft.style.flex = '0 0 34%';
+          headerLeft.style.width = '34%';
+          headerLeft.style.maxWidth = '34%';
+          headerLeft.style.minWidth = '0';
+          const logoWrap = headerLeft.querySelector('.ub-logo-container');
+          if (logoWrap) {
+            logoWrap.style.display = 'block';
+            logoWrap.style.width = '100%';
+          }
+          const logoImg = headerLeft.querySelector('img');
+          if (logoImg) {
+            logoImg.style.width = '100%';
+            logoImg.style.height = 'auto';
+            logoImg.style.maxWidth = '100%';
+          }
         }
         const refStrip = node.querySelector('.invoice-page-ref-strip');
         if (refStrip) {
@@ -701,18 +714,29 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                 margin-bottom: 6px !important;
                 font-size: 9.5px !important;
               }
-              .invoice-logo-center-row {
-                display: flex !important;
-                justify-content: center !important;
-                align-items: center !important;
-                padding-bottom: 6px !important;
-              }
               .invoice-header-row {
                 display: flex !important;
                 flex-wrap: nowrap !important;
                 justify-content: space-between !important;
+                align-items: center !important;
+                gap: 12px !important;
                 padding-bottom: 8px !important;
                 margin-bottom: 8px !important;
+              }
+              .invoice-header-left {
+                flex: 0 0 34% !important;
+                width: 34% !important;
+                max-width: 34% !important;
+                min-width: 0 !important;
+              }
+              .invoice-header-left .ub-logo-container {
+                display: block !important;
+                width: 100% !important;
+              }
+              .invoice-header-left img {
+                width: 100% !important;
+                height: auto !important;
+                max-width: 100% !important;
               }
               .invoice-info-grid {
                 display: grid !important;
@@ -899,25 +923,18 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
             <thead className="invoice-print-thead">
               <tr>
                 <td style={{ padding: 0 }}>
-                  {/* Centered Brand Logo */}
-                  <div className="invoice-logo-center-row" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', paddingBottom: '10px' }}>
-                    <Logo size="large" variant="light" subtitle={true} />
-                  </div>
-
-                  {/* Header with Company Tax Profile & Statutory Details */}
-                  <div className="invoice-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0056D2', paddingBottom: '14px', marginBottom: '12px', flexWrap: 'wrap', gap: '12px' }}>
-                    {/* Company Name & Address */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 900, color: '#15803D', letterSpacing: '-0.01em' }}>
+                  {/* Single-Row Header: Left ~1/3 Logo + Small Company Info | Right GST & Statutory Details */}
+                  <div className="invoice-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #0056D2', paddingBottom: '12px', marginBottom: '12px', flexWrap: 'wrap', gap: '12px' }}>
+                    {/* Left 1/3: Logo + Small Company Name */}
+                    <div className="invoice-header-left" style={{ flex: '0 1 34%', minWidth: '210px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
+                      <Logo size="medium" variant="light" subtitle={true} fullWidth={true} />
+                      <h2 style={{ margin: '2px 0 0 0', fontSize: '12.5px', fontWeight: 800, color: '#15803D', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
                         {companyData.name}
                       </h2>
-                      <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#1E293B', maxWidth: '360px', marginTop: '2px' }}>
-                        {companyData.plantAddress}
-                      </div>
                     </div>
 
-                    {/* Statutory Registration Details */}
-                    <div className="invoice-statutory-box" style={{ textAlign: 'right', fontSize: '11px', color: '#334155', backgroundColor: '#F8FAFC', padding: '10px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', minWidth: '220px' }}>
+                    {/* Right: Statutory Registration Details */}
+                    <div className="invoice-statutory-box" style={{ textAlign: 'right', fontSize: '11px', color: '#334155', backgroundColor: '#F8FAFC', padding: '9px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', minWidth: '215px', marginLeft: 'auto' }}>
                       <div><span style={{ color: '#64748B' }}>GSTIN:</span> <strong style={{ fontFamily: 'monospace', color: '#0056D2', fontSize: '12px' }}>{companyData.gstin}</strong></div>
                       {companyData.phone && <div style={{ color: '#64748B', marginTop: '3px', fontSize: '10px' }}>Helpline: {companyData.phone}</div>}
                       {companyData.email && <div style={{ color: '#64748B', fontSize: '10px' }}>Email: {companyData.email}</div>}

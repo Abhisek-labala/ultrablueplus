@@ -485,9 +485,6 @@ class InvoiceController extends Controller
         $companySettings = CompanySetting::getAllMerged();
         $companyName = $companySettings['name'] ?? 'AYUSH GREEN ENERGY';
         $brandName = $companySettings['brand'] ?? 'UltraBlue+ Diesel Exhaust Fluid (DEF)';
-        $plantAddress = !empty($invoice->location_address)
-            ? trim("{$invoice->location_address}, {$invoice->location_city}, {$invoice->location_state}" . (!empty($invoice->location_pincode) ? " - {$invoice->location_pincode}" : ''))
-            : ($companySettings['plant_address'] ?? 'At- Guagan, Dist- Bhadrak, Odisha, Pin- 756101, India');
         $gstin = $companySettings['gstin'] ?? '21AABCU9603R1ZM';
         $cin = $companySettings['cin'] ?? 'U23209OR2026PTC048912';
         $phone = $invoice->location_phone ?: ($companySettings['phone'] ?? '+91 9853675971');
@@ -531,7 +528,7 @@ class InvoiceController extends Controller
             $ultraBlueLogoPath = base_path('../frontend/public/images/ultrablue_brand_logo.png');
         }
         $ultraBlueLogoDataUri = file_exists($ultraBlueLogoPath) ? ('data:image/png;base64,' . base64_encode(file_get_contents($ultraBlueLogoPath))) : '';
-        $ultraBlueLogoImgTag = $ultraBlueLogoDataUri ? "<img src=\"{$ultraBlueLogoDataUri}\" alt=\"UltraBlue+ Diesel Exhaust Fluid\" style=\"height: 52px; width: auto; object-fit: contain;\">" : "";
+        $ultraBlueLogoImgTag = $ultraBlueLogoDataUri ? "<img src=\"{$ultraBlueLogoDataUri}\" alt=\"UltraBlue+ Diesel Exhaust Fluid\" style=\"width: 100%; height: auto; display: block;\">" : "";
 
         // Recipient optional GSTIN & billing address
         $customerGstinVal = !empty($invoice->customer_gstin) ? htmlspecialchars(strtoupper(trim($invoice->customer_gstin)), ENT_QUOTES, 'UTF-8') : '';
@@ -734,21 +731,11 @@ class InvoiceController extends Controller
             padding: 12px 14px;
         }
         .brand-title {
-            font-size: 17px;
+            font-size: 11.5px;
             font-weight: bold;
             color: #15803d;
-        }
-        .sub-brand {
-            font-size: 11px;
-            font-weight: bold;
-            color: #0f172a;
-            margin-top: 1px;
-        }
-        .plant-address {
-            font-size: 9.5px;
-            font-weight: 600;
-            color: #1e293b;
-            margin-top: 2px;
+            line-height: 1.2;
+            margin-top: 3px;
         }
         .statutory-box {
             background-color: #f8fafc;
@@ -833,20 +820,15 @@ class InvoiceController extends Controller
     <table class="wrapper-table">
         <tr>
             <td class="main-cell">
-                <!-- Centered UltraBlue+ Logo -->
-                <div style="text-align: center; padding-bottom: 6px;">
-                    {$ultraBlueLogoImgTag}
-                </div>
-
-                <!-- Official Company Header -->
+                <!-- Single-Row Official Company Header: Left 1/3 Logo + Small Company Info | Right GST Details -->
                 <table style="border-bottom: 2px solid #0056D2; padding-bottom: 8px;">
                     <tr>
-                        <td width="58%" style="vertical-align: top;">
+                        <td width="35%" style="vertical-align: middle; text-align: left; padding-right: 10px;">
+                            {$ultraBlueLogoImgTag}
                             <div class="brand-title">{$companyName}</div>
-                            <div class="sub-brand">{$brandName}</div>
-                            <div class="plant-address">{$plantAddress}</div>
                         </td>
-                        <td width="42%" align="right" style="vertical-align: top;">
+                        <td width="27%"></td>
+                        <td width="38%" align="right" style="vertical-align: middle;">
                             <div class="statutory-box">
                                 <div><span style="color: #64748b;">GSTIN:</span> <strong style="font-family: monospace; color: #0056D2;">{$gstin}</strong></div>
                                 <div><span style="color: #64748b;">Helpline:</span> {$phone}</div>
