@@ -52,6 +52,8 @@ class SettingsController extends Controller
             'defaultGstRate' => 'nullable|numeric|min:0|max:100',
             'invoice_prefix' => 'nullable|string|max:30',
             'invoicePrefix' => 'nullable|string|max:30',
+            'invoice_next_number' => 'nullable|integer|min:1|max:9999999',
+            'invoiceNextNumber' => 'nullable|integer|min:1|max:9999999',
             'is_standard' => 'nullable|string|max:100',
             'isStandard' => 'nullable|string|max:100',
             'bis_license' => 'nullable|string|max:100',
@@ -94,6 +96,9 @@ class SettingsController extends Controller
             'default_hsn' => trim((string) ($pick('default_hsn', 'defaultHsn') ?? '')),
             'default_gst_rate' => (string) ($pick('default_gst_rate', 'defaultGstRate') ?? '18'),
             'invoice_prefix' => trim((string) ($pick('invoice_prefix', 'invoicePrefix') ?? 'INVOICE-')),
+            'invoice_next_number' => ($pick('invoice_next_number', 'invoiceNextNumber') !== null && $pick('invoice_next_number', 'invoiceNextNumber') !== '')
+                ? (string) max(1, (int) $pick('invoice_next_number', 'invoiceNextNumber'))
+                : '',
             'is_standard' => trim((string) ($pick('is_standard', 'isStandard') ?? '')),
             'bis_license' => trim((string) ($pick('bis_license', 'bisLicense') ?? '')),
             'invoice_footer_image' => trim((string) ($pick('invoice_footer_image', 'invoiceFooterImage') ?? '')),
@@ -175,6 +180,18 @@ class SettingsController extends Controller
             'default_gst_rate' => (float) $s['default_gst_rate'],
             'invoicePrefix' => $s['invoice_prefix'],
             'invoice_prefix' => $s['invoice_prefix'],
+            'invoiceNextNumber' => max(1, (int) ($s['invoice_next_number'] ?? 1)),
+            'invoice_next_number' => max(1, (int) ($s['invoice_next_number'] ?? 1)),
+            'nextInvoicePreview' => CompanySetting::resolveNextInvoiceNumber(
+                $s['invoice_prefix'],
+                max(1, (int) ($s['invoice_next_number'] ?? 1)),
+                false
+            )['invoice_number'],
+            'next_invoice_preview' => CompanySetting::resolveNextInvoiceNumber(
+                $s['invoice_prefix'],
+                max(1, (int) ($s['invoice_next_number'] ?? 1)),
+                false
+            )['invoice_number'],
             'isStandard' => $s['is_standard'],
             'is_standard' => $s['is_standard'],
             'bisLicense' => $s['bis_license'],

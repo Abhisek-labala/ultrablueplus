@@ -42,6 +42,8 @@ export const AdminSettingsView = ({ onShowToast }) => {
     defaultHsn: src.defaultHsn || '',
     defaultGstRate: String(src.defaultGstRate ?? 18),
     invoicePrefix: src.invoicePrefix || 'INVOICE-',
+    invoiceNextNumber: String(src.invoiceNextNumber ?? 1),
+    nextInvoicePreview: src.nextInvoicePreview || '',
     isStandard: src.isStandard || '',
     bisLicense: src.bisLicense || '',
     invoiceFooterImage: src.invoiceFooterImage || '',
@@ -85,6 +87,10 @@ export const AdminSettingsView = ({ onShowToast }) => {
     if (Number.isNaN(rate) || rate < 0 || rate > 100) {
       nextErrors.defaultGstRate = 'Default GST rate must be between 0 and 100.';
     }
+    const nextIdx = Number(form.invoiceNextNumber);
+    if (!form.invoiceNextNumber || Number.isNaN(nextIdx) || !Number.isInteger(nextIdx) || nextIdx < 1) {
+      nextErrors.invoiceNextNumber = 'Starting index must be a whole number (minimum 1).';
+    }
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -121,6 +127,7 @@ export const AdminSettingsView = ({ onShowToast }) => {
         defaultHsn: form.defaultHsn.trim(),
         defaultGstRate: Number(form.defaultGstRate),
         invoicePrefix: form.invoicePrefix.trim() || 'INVOICE-',
+        invoiceNextNumber: Math.max(1, parseInt(form.invoiceNextNumber, 10) || 1),
         isStandard: form.isStandard.trim(),
         bisLicense: form.bisLicense.trim(),
         invoiceFooterImage: form.invoiceFooterImage.trim(),
@@ -275,8 +282,28 @@ export const AdminSettingsView = ({ onShowToast }) => {
             <Input
               value={form.invoicePrefix}
               onChange={(e) => setForm({ ...form, invoicePrefix: e.target.value })}
-              placeholder="e.g. INVOICE-"
+              placeholder="e.g. INVOICE- or AG 2026-27"
             />
+          </div>
+          <div>
+            <label style={labelStyle}>Invoice Starting / Min Index</label>
+            <Input
+              type="number"
+              min="1"
+              step="1"
+              value={form.invoiceNextNumber}
+              onChange={(e) => {
+                setForm({ ...form, invoiceNextNumber: e.target.value });
+                if (errors.invoiceNextNumber) setErrors((prev) => ({ ...prev, invoiceNextNumber: null }));
+              }}
+              placeholder="e.g. 1"
+              error={errors.invoiceNextNumber}
+            />
+            <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+              {form.nextInvoicePreview
+                ? `Next auto-generated invoice: ${form.nextInvoicePreview}`
+                : 'Auto-skips any already used numbers to prevent duplicates.'}
+            </span>
           </div>
           <div>
             <label style={labelStyle}>Registered State</label>

@@ -238,23 +238,9 @@ class InvoiceController extends Controller
 
             $invoiceId = (string) Str::uuid();
 
-            // Dynamic Sequential Invoice Number: {PREFIX}YY-0000001
-            $year = date('y');
-            $prefix = CompanySetting::getValue('invoice_prefix', 'INVOICE-') . "{$year}-";
-
-            $latestInvoice = DB::table('invoices')
-                ->where('invoice_number', 'LIKE', "{$prefix}%")
-                ->orderByRaw("LENGTH(invoice_number) DESC, invoice_number DESC")
-                ->lockForUpdate()
-                ->value('invoice_number');
-
-            if ($latestInvoice && preg_match('/^INVOICE-\d{2}-(\d+)$/', $latestInvoice, $matches)) {
-                $nextIndex = ((int) $matches[1]) + 1;
-            } else {
-                $nextIndex = 1;
-            }
-
-            $invoiceNumber = $prefix . str_pad($nextIndex, 7, '0', STR_PAD_LEFT);
+            // Dynamic Sequential Invoice Number using configured prefix & starting index
+            $resolvedInvoice = CompanySetting::resolveNextInvoiceNumber(null, null, true);
+            $invoiceNumber = $resolvedInvoice['invoice_number'];
 
             // 2b. Payment Mode, Credit, and Distributor Linking
             $paymentMode = $request->input('payment_mode', 'FULL_PAID');
