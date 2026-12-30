@@ -53,6 +53,9 @@ class CompanySetting extends Model
             'is_standard' => 'IS 17042 (PART 1): 2020',
             'bis_license' => 'CM/L-5200161078',
             'invoice_footer_image' => '',
+            'invoice_footer_width' => 100,
+            'invoice_footer_height' => 120,
+            'invoice_footer_align' => 'center',
             'terms' => is_array($terms) ? $terms : [],
         ];
     }
@@ -147,25 +150,29 @@ class CompanySetting extends Model
         try {
             if (Schema::hasTable('invoices')) {
                 $query = \Illuminate\Support\Facades\DB::table('invoices')
-                    ->where('invoice_number', 'LIKE', $likePattern)
-                    ->orderByRaw('LENGTH(invoice_number) DESC, invoice_number DESC');
+                    ->where('invoice_number', 'LIKE', $likePattern);
 
                 if ($lock) {
                     $query->lockForUpdate();
                 }
 
-                $latestInvoice = $query->value('invoice_number');
+                $existingInvoices = $query->pluck('invoice_number');
                 $escapedPrefix = preg_quote($effectivePrefix, '/');
 
-                if ($latestInvoice && preg_match('/^' . $escapedPrefix . '(\d+)$/', $latestInvoice, $matches)) {
-                    $dbNext = ((int) $matches[1]) + 1;
+                foreach ($existingInvoices as $invNo) {
+                    if ($invNo && preg_match('/^' . $escapedPrefix . '(\d+)$/', $invNo, $matches)) {
+                        $candidateNext = ((int) $matches[1]) + 1;
+                        if ($candidateNext > $dbNext) {
+                            $dbNext = $candidateNext;
+                        }
+                    }
                 }
 
                 $nextIndex = max($configuredNext, $dbNext);
 
                 // Guard against any existing non-sequential duplicate in DB
                 do {
-                    $candidate = $effectivePrefix . str_pad((string) $nextIndex, 7, '0', STR_PAD_LEFT);
+                    $candidate = $effectivePrefix . $nextIndex;
                     $exists = \Illuminate\Support\Facades\DB::table('invoices')
                         ->where('invoice_number', $candidate)
                         ->exists();
@@ -190,7 +197,7 @@ class CompanySetting extends Model
         return [
             'prefix' => $effectivePrefix,
             'next_index' => $nextIndex,
-            'invoice_number' => $effectivePrefix . str_pad((string) $nextIndex, 7, '0', STR_PAD_LEFT),
+            'invoice_number' => $effectivePrefix . $nextIndex,
             'configured_next' => $configuredNext,
             'db_next' => $dbNext,
         ];

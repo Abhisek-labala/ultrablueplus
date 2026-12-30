@@ -80,6 +80,7 @@ export const generateWhatsAppInvoiceMessage = ({
   paymentDisplay,
   customerNameDisplay,
   customerPhoneDisplay,
+  customerVehicleDisplay,
   customerGstinDisplay,
   customerAddressDisplay,
   shippingNameDisplay,
@@ -97,9 +98,7 @@ export const generateWhatsAppInvoiceMessage = ({
         const qty = item.qty || item.quantity || 1;
         const unitPrice = parseFloat(item.unitPrice || item.unit_price || 0);
         const amount = parseFloat(item.amount ?? item.total ?? item.line_total ?? (unitPrice * qty));
-        const batchVal = item.batchNo || item.batch_number || '';
-        const batchInfo = batchVal ? ` (Batch: ${batchVal})` : '';
-        return `${idx + 1}. *${name}*${batchInfo}\n   Qty: ${qty}  |  Rate: ₹${unitPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}  |  Total: ₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        return `${idx + 1}. *${name}*\n   Qty: ${qty}  |  Rate: ₹${unitPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}  |  Total: ₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       })
       .join('\n');
   } else if (invoice?.productName) {
@@ -121,6 +120,9 @@ export const generateWhatsAppInvoiceMessage = ({
 
   if (customerPhoneDisplay) {
     lines.push(`*Mobile / Phone:* ${customerPhoneDisplay}`);
+  }
+  if (customerVehicleDisplay) {
+    lines.push(`*Vehicle No:* ${customerVehicleDisplay}`);
   }
   if (customerGstinDisplay) {
     lines.push(`*Customer GSTIN:* ${customerGstinDisplay}`);
@@ -198,6 +200,12 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
     website: COMPANY_INFO.portalUrl || 'https://ultrablueplus.com'
   };
   const websiteDisplay = (companyData.website || '').replace(/^https?:\/\//i, '').replace(/\/$/, '');
+  const footerWidthPct = Math.min(100, Math.max(20, Number(COMPANY_INFO.invoiceFooterWidth ?? 100) || 100));
+  const footerHeightPx = Math.min(240, Math.max(40, Number(COMPANY_INFO.invoiceFooterHeight ?? 120) || 120));
+  const footerAlignRaw = String(COMPANY_INFO.invoiceFooterAlign || 'center').toLowerCase();
+  const footerAlign = ['left', 'center', 'right'].includes(footerAlignRaw) ? footerAlignRaw : 'center';
+  const footerJustify = footerAlign === 'left' ? 'flex-start' : (footerAlign === 'right' ? 'flex-end' : 'center');
+  const footerMargin = footerAlign === 'left' ? '0 auto 0 0' : (footerAlign === 'right' ? '0 0 0 auto' : '0 auto');
 
   if (!invoice) return null;
 
@@ -221,6 +229,8 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
   const paymentDisplay = invoice.paymentMethod || invoice.payment_method || '';
   const customerNameDisplay = invoice.customerName || invoice.customer_name || 'Valued Customer';
   const customerPhoneDisplay = invoice.customerPhone || invoice.customer_phone || invoice.phone || invoice.mobile || '';
+  const rawCustomerVehicleDisplay = String(invoice.customerVehicleNumber || invoice.customer_vehicle_number || '').trim();
+  const customerVehicleDisplay = /^(counter sale|direct counter sale)$/i.test(rawCustomerVehicleDisplay) ? '' : rawCustomerVehicleDisplay;
   const customerGstinDisplay = invoice.customerGstin || invoice.customer_gstin || '';
   const customerAddressDisplay = invoice.customerAddress || invoice.customer_address || '';
   const shippingNameDisplay = invoice.shippingName || invoice.shipping_name || '';
@@ -253,6 +263,7 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
       paymentDisplay,
       customerNameDisplay,
       customerPhoneDisplay,
+      customerVehicleDisplay,
       customerGstinDisplay,
       customerAddressDisplay,
       shippingNameDisplay,
@@ -439,14 +450,15 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
           promoBanner.style.flex = '1';
           promoBanner.style.display = 'flex';
           promoBanner.style.alignItems = 'center';
-          promoBanner.style.justifyContent = 'center';
+          promoBanner.style.justifyContent = footerJustify;
           promoBanner.style.width = '100%';
           const img = promoBanner.querySelector('img');
           if (img) {
-            img.style.width = 'auto';
+            img.style.width = `${footerWidthPct}%`;
             img.style.maxWidth = '100%';
             img.style.height = 'auto';
-            img.style.maxHeight = '140px';
+            img.style.maxHeight = `${footerHeightPx}px`;
+            img.style.margin = footerMargin;
             img.style.objectFit = 'contain';
           }
         }
@@ -819,14 +831,15 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                 flex: 1 !important;
                 display: flex !important;
                 align-items: center !important;
-                justify-content: center !important;
+                justify-content: ${footerJustify} !important;
                 width: 100% !important;
               }
               .invoice-promo-banner img {
-                width: auto !important;
+                width: ${footerWidthPct}% !important;
                 max-width: 100% !important;
                 height: auto !important;
-                max-height: 140px !important;
+                max-height: ${footerHeightPx}px !important;
+                margin: ${footerMargin} !important;
                 object-fit: contain !important;
               }
               table {
@@ -1040,15 +1053,13 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                                 <td><strong>{depotDisplay}</strong></td>
                               </tr>
                             )}
-                            {operatorDisplay && (
-                              <tr>
-                                <td style={{ color: '#64748B', padding: '2px 0' }}>POS Terminal:</td>
-                                <td><strong>{operatorDisplay}</strong></td>
-                              </tr>
-                            )}
                             <tr>
-                              <td style={{ color: '#64748B', padding: '2px 0' }}>Place of Supply:</td>
-                              <td><strong>21-ODISHA (State Code: 21)</strong></td>
+                              <td style={{ color: '#64748B', padding: '2px 0' }}>GSTIN:</td>
+                              <td><strong style={{ fontFamily: 'monospace', color: '#0056D2' }}>{companyData.gstin}</strong></td>
+                            </tr>
+                            <tr>
+                              <td style={{ color: '#64748B', padding: '2px 0', verticalAlign: 'top' }}>Address:</td>
+                              <td><strong>Basudevpur, Bhadrak, Odisha, 756125</strong></td>
                             </tr>
                           </tbody>
                         </table>
@@ -1069,6 +1080,12 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                               <tr>
                                 <td style={{ color: '#64748B', padding: '2px 0' }}>Mobile / Phone:</td>
                                 <td><strong>{customerPhoneDisplay}</strong></td>
+                              </tr>
+                            )}
+                            {customerVehicleDisplay && (
+                              <tr>
+                                <td style={{ color: '#64748B', padding: '2px 0' }}>Vehicle No:</td>
+                                <td><strong style={{ fontFamily: 'monospace', color: '#0056D2' }}>{customerVehicleDisplay}</strong></td>
                               </tr>
                             )}
                             {customerGstinDisplay && (
@@ -1195,11 +1212,6 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                               <td style={{ padding: '9px 10px', color: '#64748B' }}>{idx + 1}</td>
                               <td style={{ padding: '9px 10px' }}>
                                 <strong style={{ color: '#0F172A', fontSize: '12.5px' }}>{item.name || invoice.productName || ''}</strong>
-                                {(item.batchNo || item.batch_number) && (
-                                  <div style={{ fontSize: '10.5px', color: '#0284C7', fontWeight: 600 }}>
-                                    Batch No: {item.batchNo || item.batch_number}
-                                  </div>
-                                )}
                               </td>
                               <td style={{ padding: '9px 10px', textAlign: 'center', fontFamily: 'monospace', fontWeight: 600 }}>{item.hsn_code || item.hsn || COMPANY_INFO.defaultHsn || '31021000'}</td>
                               <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: 800, color: '#0369A1' }}>{itemQty}</td>
@@ -1332,22 +1344,22 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
             </tfoot>
           </table>
 
-          {/* Admin-Configured Invoice Footer Advertisement Banner (centered in remaining page area) */}
+          {/* Admin-Configured Invoice Footer Advertisement Banner */}
           {COMPANY_INFO.invoiceFooterImage && (
-            <div className="invoice-promo-banner" style={{ marginTop: '14px', borderTop: '1px dashed #CBD5E1', paddingTop: '10px', display: 'flex', justifyContent: 'center', alignItems: 'center', textAlign: 'center', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+            <div className="invoice-promo-banner" style={{ marginTop: '14px', borderTop: '1px dashed #CBD5E1', paddingTop: '10px', display: 'flex', justifyContent: footerJustify, alignItems: 'center', textAlign: footerAlign, breakInside: 'avoid', pageBreakInside: 'avoid' }}>
               <img
                 src={COMPANY_INFO.invoiceFooterImage}
                 alt="Promotional Banner"
                 crossOrigin="anonymous"
                 style={{
-                  width: 'auto',
+                  width: `${footerWidthPct}%`,
                   maxWidth: '100%',
                   height: 'auto',
-                  maxHeight: '140px',
+                  maxHeight: `${footerHeightPx}px`,
                   objectFit: 'contain',
                   borderRadius: '6px',
                   display: 'block',
-                  margin: '0 auto'
+                  margin: footerMargin
                 }}
               />
             </div>

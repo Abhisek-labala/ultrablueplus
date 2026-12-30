@@ -175,8 +175,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ visible, onClose, in
                 <InfoRow label="Invoice No:" value={invoice.invoiceNumber} valueStyle={styles.monoBlue} />
                 <InfoRow label="Date & Time:" value={invoice.date} />
                 {!!invoice.depotLocation && <InfoRow label="Depot / Hub:" value={invoice.depotLocation} />}
-                {!!invoice.operatorName && <InfoRow label="POS Terminal:" value={invoice.operatorName} />}
-                <InfoRow label="Place of Supply:" value="21-ODISHA (State Code: 21)" />
+                <InfoRow label="GSTIN:" value={COMPANY_INFO.gstin} valueStyle={styles.monoBlue} />
+                <InfoRow label="Address:" value="Basudevpur, Bhadrak, Odisha, 756125" />
               </View>
 
               {/* Billed To / Recipient Details */}
@@ -184,6 +184,14 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ visible, onClose, in
                 <Text style={styles.panelTitle}>BILLED TO / RECIPIENT DETAILS</Text>
                 <InfoRow label="Customer Name:" value={invoice.customerName || 'Valued Customer'} />
                 {!!invoice.customerPhone && <InfoRow label="Mobile / Phone:" value={invoice.customerPhone} />}
+                {!!invoice.customerVehicleNumber &&
+                  !/^(counter sale|direct counter sale)$/i.test(invoice.customerVehicleNumber.trim()) && (
+                    <InfoRow
+                      label="Vehicle No:"
+                      value={invoice.customerVehicleNumber.trim().toUpperCase()}
+                      valueStyle={styles.monoBlue}
+                    />
+                  )}
                 {!!invoice.customerGstin && (
                   <InfoRow
                     label="GSTIN:"
@@ -277,9 +285,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ visible, onClose, in
                     <Text style={[styles.tdMuted, { width: 22 }]}>{idx + 1}</Text>
                     <View style={{ flex: 1, paddingRight: 4 }}>
                       <Text style={styles.tdTitle}>{item.name}</Text>
-                      {!!(item.batchNo || item.batch_number) && (
-                        <Text style={styles.tdBatch}>Batch: {item.batchNo || item.batch_number}</Text>
-                      )}
                       <Text style={styles.tdHsn}>HSN: {item.hsn || COMPANY_INFO.defaultHsn || '31021000'}</Text>
                     </View>
                     <Text style={[styles.tdQty, { width: 34, textAlign: 'center' }]}>{item.qty}</Text>
@@ -375,16 +380,24 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ visible, onClose, in
                 </View>
               </View>
 
-              {/* Centered Promo Footer Banner */}
-              {!!resolvedFooterSrc && (
-                <View style={styles.promoBannerBox}>
-                  <Image
-                    source={{ uri: resolvedFooterSrc }}
-                    style={styles.promoBannerImg}
-                    resizeMode="contain"
-                  />
-                </View>
-              )}
+              {/* Admin-Configured Promo Footer Banner */}
+              {!!resolvedFooterSrc && (() => {
+                const widthPct = Math.min(100, Math.max(20, Number(COMPANY_INFO.invoiceFooterWidth ?? 100) || 100));
+                const maxH = Math.min(240, Math.max(40, Number(COMPANY_INFO.invoiceFooterHeight ?? 120) || 120));
+                const align = ['left', 'center', 'right'].includes(String(COMPANY_INFO.invoiceFooterAlign || 'center').toLowerCase())
+                  ? String(COMPANY_INFO.invoiceFooterAlign || 'center').toLowerCase()
+                  : 'center';
+                const alignItems = align === 'left' ? 'flex-start' : (align === 'right' ? 'flex-end' : 'center');
+                return (
+                  <View style={[styles.promoBannerBox, { alignItems }]}>
+                    <Image
+                      source={{ uri: resolvedFooterSrc }}
+                      style={[styles.promoBannerImg, { width: `${widthPct}%` as any, maxHeight: maxH }]}
+                      resizeMode="contain"
+                    />
+                  </View>
+                );
+              })()}
             </View>
           </ScrollView>
 

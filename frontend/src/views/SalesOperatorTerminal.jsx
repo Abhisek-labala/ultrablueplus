@@ -101,6 +101,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerVehicleNo, setCustomerVehicleNo] = useState('');
   const [customerGstin, setCustomerGstin] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [transporterName, setTransporterName] = useState('');
@@ -539,7 +540,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
 
   // Flattened active product variants for instant billing search & quick-add
   const allProductVariants = useMemo(() => {
-    return (products || []).filter(p => p.isActive !== false).flatMap(prod => 
+    return (products || []).filter(p => p.isActive !== false).flatMap(prod =>
       (prod.packOptions || []).map(pack => ({
         product: prod,
         pack: pack,
@@ -563,7 +564,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
   const matchingBillingVariants = useMemo(() => {
     const q = billingProductSearch.trim().toLowerCase();
     if (!q) return [];
-    return allProductVariants.filter(item => 
+    return allProductVariants.filter(item =>
       item.name.toLowerCase().includes(q) ||
       (item.sku && item.sku.toLowerCase().includes(q)) ||
       (item.category && item.category.toLowerCase().includes(q))
@@ -574,6 +575,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     setSelectedDistributorOrder(order);
     setCustomerName(order.distributorCompany || order.distributorName || '');
     setCustomerPhone(order.distributorPhone || '');
+    setCustomerVehicleNo('');
     setCustomerGstin(order.distributorGstin || '');
     setCustomerAddress(order.distributorAddress || '');
     setShippingGstin(order.distributorGstin || '');
@@ -627,6 +629,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     setCartItems([]);
     setCustomerName('');
     setCustomerPhone('');
+    setCustomerVehicleNo('');
     setCustomerGstin('');
     setCustomerAddress('');
     setShippingName('');
@@ -802,6 +805,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     const nameErr = validateCustomerName(customerName);
     const phoneErr = validateCustomerPhone(customerPhone);
     const gstinErr = validateCustomerGstin(customerGstin);
+    const customerVehicleErr = validateVehicleNo(customerVehicleNo);
     const vehicleErr = validateVehicleNo(vehicleNo);
     const driverErr = validateOptionalPhone(driverNumber, 'driver phone number');
     const shippingGstinErr = validateCustomerGstin(shippingGstin);
@@ -817,11 +821,12 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
       ? ''
       : validatePaymentRef(activeRefMethod, paymentRef);
 
-    if (nameErr || phoneErr || gstinErr || vehicleErr || driverErr || shippingGstinErr || shippingPhoneErr || refErr) {
-      const firstErr = nameErr || phoneErr || gstinErr || vehicleErr || driverErr || shippingGstinErr || shippingPhoneErr || refErr;
+    if (nameErr || phoneErr || customerVehicleErr || gstinErr || vehicleErr || driverErr || shippingGstinErr || shippingPhoneErr || refErr) {
+      const firstErr = nameErr || phoneErr || customerVehicleErr || gstinErr || vehicleErr || driverErr || shippingGstinErr || shippingPhoneErr || refErr;
       setFieldErrors({
         customerName: nameErr,
         customerPhone: phoneErr,
+        customerVehicleNo: customerVehicleErr,
         customerGstin: gstinErr,
         vehicleNo: vehicleErr,
         driverNumber: driverErr,
@@ -838,6 +843,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
     const finalPhone = normalizeOptionalPhone(customerPhone);
     const finalDriverPhone = normalizeOptionalPhone(driverNumber);
     const finalShippingPhone = normalizeOptionalPhone(shippingPhone);
+    const finalCustomerVehicle = customerVehicleNo.trim() ? customerVehicleNo.trim().toUpperCase().replace(/\s+/g, '-') : '';
     const finalVehicle = vehicleNo.trim() ? vehicleNo.trim().toUpperCase().replace(/\s+/g, '-') : '';
 
     // Payment Settlement & Credit Calculations
@@ -887,6 +893,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
       const result = await SalesAPI.createInvoice({
         customerName: customerName.trim(),
         customerPhone: finalPhone,
+        customerVehicleNo: finalCustomerVehicle,
         customerGstin: customerGstin.trim().toUpperCase(),
         customerAddress: customerAddress.trim(),
         shippingName: shippingName.trim(),
@@ -916,6 +923,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
           id: result.invoice_number,
           customerName: customerName.trim(),
           customerPhone: finalPhone,
+          customerVehicleNumber: finalCustomerVehicle,
           customerGstin: customerGstin.trim().toUpperCase(),
           customerAddress: customerAddress.trim(),
           shippingName: shippingName.trim(),
@@ -961,6 +969,7 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
         setCartItems([]);
         setCustomerName('');
         setCustomerPhone('');
+        setCustomerVehicleNo('');
         setCustomerGstin('');
         setCustomerAddress('');
         setShippingName('');
@@ -1263,11 +1272,11 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
           <form onSubmit={handleGenerateInvoice} className="pos-split-grid">
             {/* LEFT COLUMN: Customer Details & Product Selection */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              
+
               {/* Card 1: Customer Information & Payment */}
-              <div 
-                className="ub-card" 
-                style={{ 
+              <div
+                className="ub-card"
+                style={{
                   padding: 'clamp(16px, 2.5vw, 24px)',
                   display: 'flex',
                   flexDirection: 'column',
@@ -1396,6 +1405,20 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
                     error={fieldErrors.customerPhone}
                     maxLength={15}
                     style={{ marginBottom: 0 }}
+                  />
+                  <Input
+                    label="Vehicle Number (Optional)"
+                    placeholder="e.g. OD-05-AX-4892 (optional)"
+                    value={customerVehicleNo}
+                    onChange={(e) => {
+                      const val = e.target.value.toUpperCase();
+                      setCustomerVehicleNo(val);
+                      setFieldErrors(prev => ({ ...prev, customerVehicleNo: validateVehicleNo(val) }));
+                    }}
+                    onBlur={() => setFieldErrors(prev => ({ ...prev, customerVehicleNo: validateVehicleNo(customerVehicleNo) }))}
+                    error={fieldErrors.customerVehicleNo}
+                    maxLength={20}
+                    style={{ marginBottom: 0, textTransform: 'uppercase' }}
                   />
                 </div>
 
@@ -1944,8 +1967,8 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
                               border: isOutOfStock
                                 ? '1px dashed var(--border-medium)'
                                 : isLow
-                                ? '1.5px solid var(--status-warning)'
-                                : '1.5px solid var(--border-medium)',
+                                  ? '1.5px solid var(--status-warning)'
+                                  : '1.5px solid var(--border-medium)',
                               borderRadius: '8px',
                               textAlign: 'left',
                               cursor: isOutOfStock ? 'not-allowed' : 'pointer',
@@ -2636,9 +2659,6 @@ export const SalesOperatorTerminal = ({ authUser, activeTab: externalTab, onTabC
                   </Button>
                   <Button size="sm" variant="secondary" icon={Printer} onClick={() => setActiveInvoiceForModal(row)}>
                     Print
-                  </Button>
-                  <Button size="sm" variant="primary" icon={FileText} onClick={() => setActiveInvoiceForModal(row)}>
-                    View Tax Bill
                   </Button>
                 </div>
               )

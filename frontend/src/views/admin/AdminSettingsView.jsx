@@ -47,6 +47,11 @@ export const AdminSettingsView = ({ onShowToast }) => {
     isStandard: src.isStandard || '',
     bisLicense: src.bisLicense || '',
     invoiceFooterImage: src.invoiceFooterImage || '',
+    invoiceFooterWidth: Math.min(100, Math.max(20, Number(src.invoiceFooterWidth ?? 100) || 100)),
+    invoiceFooterHeight: Math.min(240, Math.max(40, Number(src.invoiceFooterHeight ?? 120) || 120)),
+    invoiceFooterAlign: ['left', 'center', 'right'].includes(String(src.invoiceFooterAlign || 'center').toLowerCase())
+      ? String(src.invoiceFooterAlign || 'center').toLowerCase()
+      : 'center',
     termsText: Array.isArray(src.terms) ? src.terms.join('\n') : ''
   });
 
@@ -131,6 +136,9 @@ export const AdminSettingsView = ({ onShowToast }) => {
         isStandard: form.isStandard.trim(),
         bisLicense: form.bisLicense.trim(),
         invoiceFooterImage: form.invoiceFooterImage.trim(),
+        invoiceFooterWidth: Math.min(100, Math.max(20, Number(form.invoiceFooterWidth) || 100)),
+        invoiceFooterHeight: Math.min(240, Math.max(40, Number(form.invoiceFooterHeight) || 120)),
+        invoiceFooterAlign: ['left', 'center', 'right'].includes(form.invoiceFooterAlign) ? form.invoiceFooterAlign : 'center',
         terms: termsArray
       };
 
@@ -538,23 +546,142 @@ export const AdminSettingsView = ({ onShowToast }) => {
         </div>
 
         {form.invoiceFooterImage && (
-          <div style={{ padding: '12px', borderRadius: '8px', border: '1px dashed var(--border-medium)', backgroundColor: '#FFFFFF', textAlign: 'center' }}>
-            <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', marginBottom: '8px' }}>
-              Live Invoice Footer Preview (Fits Full Bill Width • 1200×220 Proportion)
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {/* Banner Width, Max Height & Alignment Controls */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', padding: '12px', borderRadius: '8px', backgroundColor: 'var(--bg-app)', border: '1px solid var(--border-subtle)' }}>
+              {/* Width % */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <label style={{ ...labelStyle, margin: 0 }}>Banner Width in Row</label>
+                  <strong style={{ fontSize: '12px', color: 'var(--brand-cyan)' }}>{form.invoiceFooterWidth}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min={20}
+                  max={100}
+                  step={5}
+                  value={form.invoiceFooterWidth}
+                  onChange={(e) => setForm({ ...form, invoiceFooterWidth: Number(e.target.value) })}
+                  style={{ width: '100%', cursor: 'pointer' }}
+                />
+                <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                  {[25, 50, 75, 100].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setForm({ ...form, invoiceFooterWidth: preset })}
+                      style={{
+                        padding: '3px 9px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        borderRadius: '6px',
+                        border: `1px solid ${form.invoiceFooterWidth === preset ? 'var(--brand-cyan)' : 'var(--border-medium)'}`,
+                        backgroundColor: form.invoiceFooterWidth === preset ? 'rgba(6, 182, 212, 0.14)' : 'var(--bg-surface)',
+                        color: form.invoiceFooterWidth === preset ? 'var(--brand-cyan)' : 'var(--text-secondary)',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {preset}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Max Height px */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <label style={{ ...labelStyle, margin: 0 }}>Max Height</label>
+                  <strong style={{ fontSize: '12px', color: 'var(--brand-cyan)' }}>{form.invoiceFooterHeight}px</strong>
+                </div>
+                <input
+                  type="range"
+                  min={40}
+                  max={240}
+                  step={10}
+                  value={form.invoiceFooterHeight}
+                  onChange={(e) => setForm({ ...form, invoiceFooterHeight: Number(e.target.value) })}
+                  style={{ width: '100%', cursor: 'pointer' }}
+                />
+                <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                  {[60, 100, 120, 160, 200].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setForm({ ...form, invoiceFooterHeight: preset })}
+                      style={{
+                        padding: '3px 8px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        borderRadius: '6px',
+                        border: `1px solid ${form.invoiceFooterHeight === preset ? 'var(--brand-cyan)' : 'var(--border-medium)'}`,
+                        backgroundColor: form.invoiceFooterHeight === preset ? 'rgba(6, 182, 212, 0.14)' : 'var(--bg-surface)',
+                        color: form.invoiceFooterHeight === preset ? 'var(--brand-cyan)' : 'var(--text-secondary)',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {preset}px
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Alignment */}
+              <div>
+                <label style={labelStyle}>Alignment in Row</label>
+                <div style={{ display: 'flex', gap: '6px', marginTop: '2px' }}>
+                  {[
+                    { value: 'left', label: 'Left' },
+                    { value: 'center', label: 'Center' },
+                    { value: 'right', label: 'Right' }
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setForm({ ...form, invoiceFooterAlign: opt.value })}
+                      style={{
+                        flex: 1,
+                        padding: '7px 10px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        borderRadius: '6px',
+                        border: `1px solid ${form.invoiceFooterAlign === opt.value ? 'var(--brand-cyan)' : 'var(--border-medium)'}`,
+                        backgroundColor: form.invoiceFooterAlign === opt.value ? 'rgba(6, 182, 212, 0.14)' : 'var(--bg-surface)',
+                        color: form.invoiceFooterAlign === opt.value ? 'var(--brand-cyan)' : 'var(--text-secondary)',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px' }}>
+                  Applies to Web Invoices, Print/PDF, and Mobile POS receipts.
+                </span>
+              </div>
             </div>
-            <img
-              src={form.invoiceFooterImage}
-              alt="Invoice Footer Banner Preview"
-              style={{
-                width: '100%',
-                aspectRatio: '1200 / 220',
-                maxHeight: '135px',
-                objectFit: 'cover',
-                borderRadius: '6px',
-                display: 'block',
-                margin: '0 auto'
-              }}
-            />
+
+            {/* Live Preview */}
+            <div style={{ padding: '12px', borderRadius: '8px', border: '1px dashed var(--border-medium)', backgroundColor: '#FFFFFF', textAlign: form.invoiceFooterAlign }}>
+              <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', marginBottom: '8px', textAlign: 'center' }}>
+                Live Invoice Footer Preview • Width: {form.invoiceFooterWidth}% • Max Height: {form.invoiceFooterHeight}px • Align: {form.invoiceFooterAlign.toUpperCase()}
+              </div>
+              <img
+                src={form.invoiceFooterImage}
+                alt="Invoice Footer Banner Preview"
+                style={{
+                  width: `${form.invoiceFooterWidth}%`,
+                  maxWidth: '100%',
+                  height: 'auto',
+                  maxHeight: `${form.invoiceFooterHeight}px`,
+                  objectFit: 'contain',
+                  borderRadius: '6px',
+                  display: 'block',
+                  margin: form.invoiceFooterAlign === 'left'
+                    ? '0 auto 0 0'
+                    : (form.invoiceFooterAlign === 'right' ? '0 0 0 auto' : '0 auto')
+                }}
+              />
+            </div>
           </div>
         )}
       </div>

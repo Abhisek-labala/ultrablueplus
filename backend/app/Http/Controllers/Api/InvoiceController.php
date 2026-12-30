@@ -90,6 +90,12 @@ class InvoiceController extends Controller
                 'string',
                 'regex:/^(\+91[\-\s]?)?[6-9]\d{9}$/'
             ],
+            'customer_vehicle_number' => [
+                'nullable',
+                'string',
+                'max:30',
+                'regex:/^([A-Za-z]{2}[\s\-]?[0-9]{1,2}[\s\-]?[A-Za-z]{0,3}[\s\-]?[0-9]{4}|[0-9]{2}[\s\-]?BH[\s\-]?[0-9]{4}[\s\-]?[A-Za-z]{1,2}|Counter Sale|Direct Counter Sale)$/i'
+            ],
             'customer_gstin' => [
                 'nullable',
                 'string',
@@ -148,6 +154,7 @@ class InvoiceController extends Controller
             'shipping_gstin.regex' => 'Invalid Shipping GSTIN format. Must be 15 alphanumeric characters (e.g. 21AABCU9603R1ZM).',
             'shipping_phone.regex' => 'Please enter a valid 10-digit Shipping mobile number (e.g. 9853675971 or +91 9853675971).',
             'vehicle_number.regex' => 'Invalid vehicle registration format (e.g. OD05AX4892 or 22BH1234AA).',
+            'customer_vehicle_number.regex' => 'Invalid customer vehicle registration format (e.g. OD05AX4892 or 22BH1234AA).',
             'driver_number.regex' => 'Please enter a valid 10-digit Driver mobile number (e.g. 9853675971 or +91 9853675971).'
         ]);
 
@@ -328,6 +335,7 @@ class InvoiceController extends Controller
                 'operator_name' => !empty($validated['operator_name']) ? $validated['operator_name'] : null,
                 'customer_name' => $validated['customer_name'],
                 'customer_phone' => $validated['customer_phone'] ?? '',
+                'customer_vehicle_number' => !empty($validated['customer_vehicle_number']) ? strtoupper(trim($validated['customer_vehicle_number'])) : null,
                 'customer_gstin' => !empty($validated['customer_gstin']) ? strtoupper(trim($validated['customer_gstin'])) : null,
                 'customer_address' => !empty($validated['customer_address']) ? trim($validated['customer_address']) : null,
                 'shipping_name' => !empty($validated['shipping_name']) ? trim($validated['shipping_name']) : null,
@@ -526,14 +534,21 @@ class InvoiceController extends Controller
         $ultraBlueLogoDataUri = file_exists($ultraBlueLogoPath) ? ('data:image/png;base64,' . base64_encode(file_get_contents($ultraBlueLogoPath))) : '';
         $ultraBlueLogoImgTag = $ultraBlueLogoDataUri ? "<img src=\"{$ultraBlueLogoDataUri}\" alt=\"UltraBlue+ Diesel Exhaust Fluid\" style=\"width: 100%; height: auto; display: block;\">" : "";
 
-        // Recipient optional phone, GSTIN & billing address
+        // Recipient optional phone, vehicle number, GSTIN & billing address
         $customerNameVal = htmlspecialchars(trim((string) ($invoice->customer_name ?? 'Valued Customer')), ENT_QUOTES, 'UTF-8');
         $customerPhoneVal = !empty($invoice->customer_phone) ? htmlspecialchars(trim($invoice->customer_phone), ENT_QUOTES, 'UTF-8') : '';
+        $rawCustomerVehicle = trim((string) ($invoice->customer_vehicle_number ?? ''));
+        $customerVehicleVal = ($rawCustomerVehicle !== '' && !preg_match('/^(counter sale|direct counter sale)$/i', $rawCustomerVehicle))
+            ? htmlspecialchars(strtoupper($rawCustomerVehicle), ENT_QUOTES, 'UTF-8')
+            : '';
         $customerGstinVal = !empty($invoice->customer_gstin) ? htmlspecialchars(strtoupper(trim($invoice->customer_gstin)), ENT_QUOTES, 'UTF-8') : '';
         $customerAddressVal = !empty($invoice->customer_address) ? nl2br(htmlspecialchars(trim($invoice->customer_address), ENT_QUOTES, 'UTF-8')) : '';
         $recipientExtraRows = '';
         if ($customerPhoneVal !== '') {
             $recipientExtraRows .= "<tr><td style=\"color: #64748b;\">Mobile / Phone:</td><td><strong>{$customerPhoneVal}</strong></td></tr>";
+        }
+        if ($customerVehicleVal !== '') {
+            $recipientExtraRows .= "<tr><td style=\"color: #64748b;\">Vehicle No:</td><td><strong style=\"font-family: monospace; color: #0056D2;\">{$customerVehicleVal}</strong></td></tr>";
         }
         if ($customerGstinVal !== '') {
             $recipientExtraRows .= "<tr><td style=\"color: #64748b;\">GSTIN:</td><td><strong style=\"font-family: monospace; color: #0056D2;\">{$customerGstinVal}</strong></td></tr>";
@@ -550,16 +565,7 @@ class InvoiceController extends Controller
             : '';
         $driverNumberVal = !empty($invoice->driver_number) ? htmlspecialchars(trim($invoice->driver_number), ENT_QUOTES, 'UTF-8') : '';
 
-        $transporterRows = '';
-        if ($transporterNameVal !== '') {
-            $transporterRows .= "<tr><td style=\"color: #64748b; width: 105px;\">Transporter Name:</td><td><strong>{$transporterNameVal}</strong></td></tr>";
-        }
-        if ($vehicleVal !== '') {
-            $transporterRows .= "<tr><td style=\"color: #64748b; width: 105px;\">Vehicle Number:</td><td><strong style=\"color: #0056D2; font-family: monospace;\">{$vehicleVal}</strong></td></tr>";
-        }
-        if ($driverNumberVal !== '') {
-            $transporterRows .= "<tr><td style=\"color: #64748b; width: 105px;\">Driver Number:</td><td><strong>{$driverNumberVal}</strong></td></tr>";
-        }
+        $hasTransporter = ($transporterNameVal !== '' || $vehicleVal !== '' || $driverNumberVal !== '');
 
         // Shipping Details (optional)
         $shippingNameVal = !empty($invoice->shipping_name) ? htmlspecialchars(trim($invoice->shipping_name), ENT_QUOTES, 'UTF-8') : '';
@@ -567,18 +573,35 @@ class InvoiceController extends Controller
         $shippingPhoneVal = !empty($invoice->shipping_phone) ? htmlspecialchars(trim($invoice->shipping_phone), ENT_QUOTES, 'UTF-8') : '';
         $shippingAddressVal = !empty($invoice->shipping_address) ? nl2br(htmlspecialchars(trim($invoice->shipping_address), ENT_QUOTES, 'UTF-8')) : '';
 
+        $hasShipping = ($shippingNameVal !== '' || $shippingGstinVal !== '' || $shippingPhoneVal !== '' || $shippingAddressVal !== '');
+
+        // Match Invoice & Dispensing Info / Billed To column proportions (38% / 62% side-by-side, 19% / 81% full-width)
+        $metaLabelWidth = ($hasTransporter && $hasShipping) ? '38%' : '19%';
+        $metaValueWidth = ($hasTransporter && $hasShipping) ? '62%' : '81%';
+
+        $transporterRows = '';
+        if ($transporterNameVal !== '') {
+            $transporterRows .= "<tr><td width=\"{$metaLabelWidth}\" style=\"color: #64748b;\">Transporter Name:</td><td width=\"{$metaValueWidth}\"><strong>{$transporterNameVal}</strong></td></tr>";
+        }
+        if ($vehicleVal !== '') {
+            $transporterRows .= "<tr><td width=\"{$metaLabelWidth}\" style=\"color: #64748b;\">Vehicle Number:</td><td width=\"{$metaValueWidth}\"><strong style=\"color: #0056D2; font-family: monospace;\">{$vehicleVal}</strong></td></tr>";
+        }
+        if ($driverNumberVal !== '') {
+            $transporterRows .= "<tr><td width=\"{$metaLabelWidth}\" style=\"color: #64748b;\">Driver Number:</td><td width=\"{$metaValueWidth}\"><strong>{$driverNumberVal}</strong></td></tr>";
+        }
+
         $shippingRows = '';
         if ($shippingNameVal !== '') {
-            $shippingRows .= "<tr><td style=\"color: #64748b; width: 105px;\">Name:</td><td><strong>{$shippingNameVal}</strong></td></tr>";
+            $shippingRows .= "<tr><td width=\"{$metaLabelWidth}\" style=\"color: #64748b;\">Name:</td><td width=\"{$metaValueWidth}\"><strong>{$shippingNameVal}</strong></td></tr>";
         }
         if ($shippingGstinVal !== '') {
-            $shippingRows .= "<tr><td style=\"color: #64748b; width: 105px;\">GSTIN:</td><td><strong style=\"font-family: monospace; color: #0056D2;\">{$shippingGstinVal}</strong></td></tr>";
+            $shippingRows .= "<tr><td width=\"{$metaLabelWidth}\" style=\"color: #64748b;\">GSTIN:</td><td width=\"{$metaValueWidth}\"><strong style=\"font-family: monospace; color: #0056D2;\">{$shippingGstinVal}</strong></td></tr>";
         }
         if ($shippingPhoneVal !== '') {
-            $shippingRows .= "<tr><td style=\"color: #64748b; width: 105px;\">Phone No:</td><td><strong>{$shippingPhoneVal}</strong></td></tr>";
+            $shippingRows .= "<tr><td width=\"{$metaLabelWidth}\" style=\"color: #64748b;\">Phone No:</td><td width=\"{$metaValueWidth}\"><strong>{$shippingPhoneVal}</strong></td></tr>";
         }
         if ($shippingAddressVal !== '') {
-            $shippingRows .= "<tr><td style=\"color: #64748b; width: 105px; vertical-align: top;\">Shipping Address:</td><td><strong>{$shippingAddressVal}</strong></td></tr>";
+            $shippingRows .= "<tr><td width=\"{$metaLabelWidth}\" style=\"color: #64748b; vertical-align: top;\">Shipping Address:</td><td width=\"{$metaValueWidth}\"><strong>{$shippingAddressVal}</strong></td></tr>";
         }
 
         $extraMetaSectionHtml = '';
@@ -620,8 +643,15 @@ class InvoiceController extends Controller
         $logoDataUri = file_exists($logoPath) ? ('data:image/jpeg;base64,' . base64_encode(file_get_contents($logoPath))) : '';
         $logoImgTag = $logoDataUri ? "<img src=\"{$logoDataUri}\" alt=\"Ayush Green Energy\" style=\"width: 62px; height: auto; display: block;\">" : "";
 
-        // Admin-configured Invoice Footer Banner (Advertisement)
+        // Admin-configured Invoice Footer Banner (Advertisement) with size & alignment
         $footerImageRaw = trim((string) ($companySettings['invoice_footer_image'] ?? ''));
+        $footerWidthPct = max(20, min(100, (int) ($companySettings['invoice_footer_width'] ?? 100)));
+        $footerHeightPx = max(40, min(240, (int) ($companySettings['invoice_footer_height'] ?? 120)));
+        $footerAlignRaw = strtolower(trim((string) ($companySettings['invoice_footer_align'] ?? 'center')));
+        $footerAlign = in_array($footerAlignRaw, ['left', 'center', 'right'], true) ? $footerAlignRaw : 'center';
+        $footerMargin = $footerAlign === 'left'
+            ? '0 auto 0 0'
+            : ($footerAlign === 'right' ? '0 0 0 auto' : '0 auto');
         $footerBannerHtml = '';
         if (!empty($footerImageRaw)) {
             $footerImgSrc = $footerImageRaw;
@@ -637,8 +667,8 @@ class InvoiceController extends Controller
                 }
             }
             $footerBannerHtml = "
-                <div class=\"promo-banner\">
-                    <img src=\"{$footerImgSrc}\" alt=\"Promotional Banner\">
+                <div class=\"promo-banner\" style=\"text-align: {$footerAlign};\">
+                    <img src=\"{$footerImgSrc}\" alt=\"Promotional Banner\" style=\"width: {$footerWidthPct}%; max-width: 100%; height: auto; max-height: {$footerHeightPx}px; display: block; margin: {$footerMargin}; border-radius: 6px;\">
                 </div>";
         }
 
@@ -662,16 +692,11 @@ class InvoiceController extends Controller
             $unitPrice = $this->formatINR($item->unit_price);
             $lineTotal = $this->formatINR($item->line_total);
             $bg = $sno % 2 === 0 ? '#f8fafc' : '#ffffff';
-            $batchNumber = trim((string) ($item->batch_number ?? ''));
-            $metaLine = $batchNumber !== ''
-                ? "Batch No: {$batchNumber}"
-                : "Pack: {$item->pack_size} | SKU: {$item->sku}";
             $itemsHtml .= "
                 <tr style='background-color: {$bg};'>
                     <td style='text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; color: #64748b;'>{$sno}</td>
                     <td style='padding: 9px 10px; border-bottom: 1px solid #e2e8f0;'>
                         <strong style='color: #0f172a; font-size: 10.5px;'>{$item->product_name}</strong>
-                        <div style='font-size: 8.5px; color: #0284c7; margin-top: 2px; font-weight: bold;'>{$metaLine}</div>
                     </td>
                     <td style='text-align: center; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-size: 9.5px; font-weight: bold;'>{$hsn}</td>
                     <td style='text-align: center; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; font-weight: bold; color: #0369a1;'>{$qty}</td>
@@ -881,14 +906,10 @@ class InvoiceController extends Controller
             margin-top: 12px;
             border-top: 1px dashed #cbd5e1;
             padding-top: 8px;
-            text-align: center;
         }
         .promo-banner img {
-            width: 100%;
             height: auto;
-            max-height: 120px;
             display: block;
-            margin: 0 auto;
             border-radius: 6px;
         }
         .page-footer {
@@ -962,8 +983,8 @@ class InvoiceController extends Controller
                                 <tr><td width="38%" style="color: #64748b;">Invoice No:</td><td width="62%"><strong style="color: #0056D2; font-family: monospace;">{$invoice->invoice_number}</strong></td></tr>
                                 <tr><td style="color: #64748b;">Date &amp; Time:</td><td><strong>{$dateFormatted}</strong></td></tr>
                                 <tr><td style="color: #64748b;">Depot / Hub:</td><td><strong>{$invoice->location_name}</strong></td></tr>
-                                <tr><td style="color: #64748b;">POS Terminal:</td><td><strong>{$invoice->operator_name}</strong></td></tr>
-                                <tr><td style="color: #64748b;">Place of Supply:</td><td><strong>{$stateCode}-{$state} (State Code: {$stateCode})</strong></td></tr>
+                                <tr><td style="color: #64748b;">GSTIN:</td><td><strong style="font-family: monospace; color: #0056D2;">{$gstin}</strong></td></tr>
+                                <tr><td style="color: #64748b; vertical-align: top;">Address:</td><td><strong>Basudevpur, Bhadrak, Odisha, 756125</strong></td></tr>
                             </table>
                         </td>
                         <td width="2%"></td>

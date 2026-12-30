@@ -20,6 +20,9 @@ export const COMPANY_INFO = {
   isStandard: "IS 17042 (PART 1): 2020",
   bisLicense: "CM/L-5200161078",
   invoiceFooterImage: "",
+  invoiceFooterWidth: 100,
+  invoiceFooterHeight: 120,
+  invoiceFooterAlign: "center" as 'left' | 'center' | 'right',
   terms: [
     "Manufactured strictly adhering to ISO 22241-1 & BIS specifications.",
     "Keep sealed and store between -11°C and 30°C away from direct sunlight.",
@@ -52,6 +55,11 @@ export const updateCompanyInfoCache = (serverData: any) => {
     isStandard: serverData.isStandard ?? serverData.is_standard ?? COMPANY_INFO.isStandard,
     bisLicense: serverData.bisLicense ?? serverData.bis_license ?? COMPANY_INFO.bisLicense,
     invoiceFooterImage: serverData.invoiceFooterImage ?? serverData.invoice_footer_image ?? COMPANY_INFO.invoiceFooterImage ?? '',
+    invoiceFooterWidth: Math.min(100, Math.max(20, Number(serverData.invoiceFooterWidth ?? serverData.invoice_footer_width ?? COMPANY_INFO.invoiceFooterWidth ?? 100) || 100)),
+    invoiceFooterHeight: Math.min(240, Math.max(40, Number(serverData.invoiceFooterHeight ?? serverData.invoice_footer_height ?? COMPANY_INFO.invoiceFooterHeight ?? 120) || 120)),
+    invoiceFooterAlign: ['left', 'center', 'right'].includes(String(serverData.invoiceFooterAlign ?? serverData.invoice_footer_align ?? COMPANY_INFO.invoiceFooterAlign ?? 'center').toLowerCase())
+      ? String(serverData.invoiceFooterAlign ?? serverData.invoice_footer_align ?? COMPANY_INFO.invoiceFooterAlign ?? 'center').toLowerCase()
+      : 'center',
     terms: Array.isArray(serverData.terms) && serverData.terms.length > 0 ? serverData.terms : COMPANY_INFO.terms,
   });
   return COMPANY_INFO;

@@ -187,6 +187,7 @@ export const DistributorOrdersScreen = () => {
         : 'N/A',
       customerName: inv?.customer_name || ord.distributor_company || ord.distributor_name,
       customerPhone: inv?.customer_phone || ord.distributor_phone,
+      customerVehicleNumber: inv?.customer_vehicle_number || undefined,
       customerGstin: inv?.customer_gstin || ord.distributor_gstin || undefined,
       customerAddress: inv?.customer_address || ord.distributor_address || undefined,
       shippingName: inv?.shipping_name || undefined,

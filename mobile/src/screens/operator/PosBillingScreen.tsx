@@ -70,6 +70,7 @@ export const PosBillingScreen = () => {
   // Customer, Transporter & Shipping fields
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerVehicleNo, setCustomerVehicleNo] = useState('');
   const [customerGstin, setCustomerGstin] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [transporterName, setTransporterName] = useState('');
@@ -215,6 +216,7 @@ export const PosBillingScreen = () => {
     setSelectedB2BOrder(order);
     setCustomerName(order.distributor_company || order.distributor_name || '');
     setCustomerPhone(order.distributor_phone || '');
+    setCustomerVehicleNo('');
     setCustomerGstin(order.distributor_gstin || '');
     setCustomerAddress(order.distributor_address || '');
     setShippingGstin(order.distributor_gstin || '');
@@ -266,6 +268,7 @@ export const PosBillingScreen = () => {
     setCartItems([]);
     setCustomerName('');
     setCustomerPhone('');
+    setCustomerVehicleNo('');
     setCustomerGstin('');
     setCustomerAddress('');
     setShippingName('');
@@ -628,6 +631,9 @@ export const PosBillingScreen = () => {
       const payload = {
         customer_name: customerName.trim() || 'Counter Customer',
         customer_phone: finalPhone,
+        customer_vehicle_number: customerVehicleNo.trim()
+          ? customerVehicleNo.trim().toUpperCase().replace(/\s+/g, '-')
+          : null,
         customer_gstin: trimmedGstin || null,
         customer_address: customerAddress.trim() || null,
         shipping_name: shippingName.trim() || null,
@@ -679,6 +685,7 @@ export const PosBillingScreen = () => {
         }),
         customerName: payload.customer_name,
         customerPhone: payload.customer_phone,
+        customerVehicleNumber: payload.customer_vehicle_number || undefined,
         customerGstin: payload.customer_gstin || undefined,
         customerAddress: payload.customer_address || undefined,
         shippingName: payload.shipping_name || undefined,
@@ -713,6 +720,7 @@ export const PosBillingScreen = () => {
       setIsSuccessModalOpen(true);
 
       setCustomerPhone('');
+      setCustomerVehicleNo('');
       setCustomerGstin('');
       setCustomerAddress('');
       setShippingName('');
@@ -1236,6 +1244,15 @@ export const PosBillingScreen = () => {
             placeholderTextColor={colors.textMuted}
             value={customerName}
             onChangeText={setCustomerName}
+          />
+
+          <TextInput
+            style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text }]}
+            placeholder="Vehicle No. (Optional)"
+            placeholderTextColor={colors.textMuted}
+            value={customerVehicleNo}
+            onChangeText={(t) => setCustomerVehicleNo(t.toUpperCase())}
+            autoCapitalize="characters"
           />
 
           {/* Optional Billing Address */}

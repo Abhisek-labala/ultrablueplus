@@ -132,6 +132,7 @@ export interface InvoiceReceiptData {
   date: string;
   customerName: string;
   customerPhone: string;
+  customerVehicleNumber?: string;
   customerGstin?: string;
   customerAddress?: string;
   shippingName?: string;
@@ -162,14 +163,12 @@ export const generateReceiptHtml = (
     .map(
       (item, idx) => {
         const qty = item.qty ?? (item as any).quantity ?? 1;
-        const batchVal = item.batchNo || item.batch_number || '';
 
   return `
       <tr style="border-bottom: 1px solid #E2E8F0; background-color: ${idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'}; page-break-inside: avoid;">
         <td style="padding: 5px 7px; color: #64748B; font-size: 10px; vertical-align: top;">${idx + 1}</td>
         <td style="padding: 5px 7px; vertical-align: top;">
           <strong style="color: #0F172A; font-size: 10.5px;">${item.name}</strong>
-          ${batchVal ? `<div style="font-size: 9px; color: #0284C7; font-weight: 600;">Batch No: ${batchVal}</div>` : ''}
         </td>
         <td style="padding: 5px 7px; text-align: center; font-family: monospace; font-size: 10px; font-weight: 600; vertical-align: top; white-space: nowrap;">${item.hsn || COMPANY_INFO.defaultHsn || '31021000'}</td>
         <td style="padding: 5px 7px; text-align: center; font-weight: 800; color: #0369A1; font-size: 10.5px; vertical-align: top; white-space: nowrap;">${qty}</td>
@@ -196,6 +195,12 @@ export const generateReceiptHtml = (
       : '';
 
   const footerBannerSrc = logos.footerBannerUri || COMPANY_INFO.invoiceFooterImage || '';
+  const footerWidthPct = Math.min(100, Math.max(20, Number(COMPANY_INFO.invoiceFooterWidth ?? 100) || 100));
+  const footerHeightPx = Math.min(240, Math.max(40, Number(COMPANY_INFO.invoiceFooterHeight ?? 120) || 120));
+  const footerAlignRaw = String(COMPANY_INFO.invoiceFooterAlign || 'center').toLowerCase();
+  const footerAlign = ['left', 'center', 'right'].includes(footerAlignRaw) ? footerAlignRaw : 'center';
+  const footerJustify = footerAlign === 'left' ? 'flex-start' : (footerAlign === 'right' ? 'flex-end' : 'center');
+  const footerMargin = footerAlign === 'left' ? '0 auto 0 0' : (footerAlign === 'right' ? '0 0 0 auto' : '0 auto');
   const escapeHtml = (val: string) =>
     val.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const rawVehicle = String(data.vehicleNumber || '').trim();
@@ -454,11 +459,11 @@ export const generateReceiptHtml = (
             flex: 1;
             display: flex;
             align-items: center;
-            justify-content: center;
+            justify-content: ${footerJustify};
             margin-top: 10px;
             border-top: 1px dashed #CBD5E1;
             padding-top: 8px;
-            text-align: center;
+            text-align: ${footerAlign};
             page-break-inside: avoid;
           }
           .print-bottom-strip {
@@ -520,12 +525,12 @@ export const generateReceiptHtml = (
                   <td><strong>${data.depotLocation || 'Central Plant Depot'}</strong></td>
                 </tr>
                 <tr>
-                  <td style="color: #64748B;">POS Terminal:</td>
-                  <td><strong>${data.operatorName || 'Forecourt Duty Operator'}</strong></td>
+                  <td style="color: #64748B;">GSTIN:</td>
+                  <td><strong style="font-family: monospace; color: #0056D2;">${COMPANY_INFO.gstin}</strong></td>
                 </tr>
                 <tr>
-                  <td style="color: #64748B;">Place of Supply:</td>
-                  <td><strong>21-ODISHA (State Code: 21)</strong></td>
+                  <td style="color: #64748B; vertical-align: top;">Address:</td>
+                  <td><strong>Basudevpur, Bhadrak, Odisha, 756125</strong></td>
                 </tr>
               </table>
             </div>
@@ -541,6 +546,11 @@ export const generateReceiptHtml = (
                   <td style="color: #64748B;">Mobile / Phone:</td>
                   <td><strong>${escapeHtml(data.customerPhone || '—')}</strong></td>
                 </tr>
+                ${data.customerVehicleNumber && !/^(counter sale|direct counter sale)$/i.test(data.customerVehicleNumber.trim()) ? `
+                <tr>
+                  <td style="color: #64748B;">Vehicle No:</td>
+                  <td><strong style="font-family: monospace; color: #0056D2;">${escapeHtml(data.customerVehicleNumber.trim().toUpperCase())}</strong></td>
+                </tr>` : ''}
                 ${data.customerGstin ? `
                 <tr>
                   <td style="color: #64748B;">GSTIN:</td>
@@ -654,7 +664,7 @@ export const generateReceiptHtml = (
 
           ${footerBannerSrc ? `
           <div class="promo-banner-area">
-            <img src="${footerBannerSrc}" alt="Promotional Banner" style="width: auto; max-width: 100%; max-height: 120px; object-fit: contain; border-radius: 6px; display: block; margin: 0 auto;" />
+            <img src="${footerBannerSrc}" alt="Promotional Banner" style="width: ${footerWidthPct}%; max-width: 100%; height: auto; max-height: ${footerHeightPx}px; object-fit: contain; border-radius: 6px; display: block; margin: ${footerMargin};" />
           </div>` : ''}
 
           <div class="print-bottom-strip">
@@ -673,8 +683,7 @@ export const generateWhatsAppText = (data: InvoiceReceiptData): string => {
   const itemsText = data.items
     .map(
       (it, idx) => {
-        const batchVal = it.batchNo || it.batch_number || '';
-        return `${idx + 1}. *${it.name}*${batchVal ? ` (Batch: ${batchVal})` : ''}\n   Qty: ${it.qty} | Rate: ₹${it.unitPrice.toFixed(2)} | Total: ₹${it.total.toFixed(2)}`;
+        return `${idx + 1}. *${it.name}*\n   Qty: ${it.qty} | Rate: ₹${it.unitPrice.toFixed(2)} | Total: ₹${it.total.toFixed(2)}`;
       }
     )
     .join('\n');
@@ -699,6 +708,9 @@ export const generateWhatsAppText = (data: InvoiceReceiptData): string => {
     `*Date & Time:* ${data.date}`,
     `*Customer Name:* ${data.customerName || 'Valued Customer'}`,
     data.customerPhone ? `*Mobile:* ${data.customerPhone}` : '',
+    data.customerVehicleNumber && !/^(counter sale|direct counter sale)$/i.test(data.customerVehicleNumber.trim())
+      ? `*Vehicle No:* ${data.customerVehicleNumber.trim().toUpperCase()}`
+      : '',
     data.customerGstin ? `*Customer GSTIN:* ${data.customerGstin.toUpperCase()}` : '',
     data.customerAddress ? `*Billing Address:* ${data.customerAddress}` : '',
     data.transporterName ? `*Transporter Name:* ${data.transporterName}` : '',

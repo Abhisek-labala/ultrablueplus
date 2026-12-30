@@ -60,6 +60,12 @@ class SettingsController extends Controller
             'bisLicense' => 'nullable|string|max:100',
             'invoice_footer_image' => 'nullable|string|max:1000',
             'invoiceFooterImage' => 'nullable|string|max:1000',
+            'invoice_footer_width' => 'nullable|integer|min:20|max:100',
+            'invoiceFooterWidth' => 'nullable|integer|min:20|max:100',
+            'invoice_footer_height' => 'nullable|integer|min:40|max:240',
+            'invoiceFooterHeight' => 'nullable|integer|min:40|max:240',
+            'invoice_footer_align' => 'nullable|string|in:left,center,right',
+            'invoiceFooterAlign' => 'nullable|string|in:left,center,right',
             'terms' => 'nullable|array',
             'terms.*' => 'string|max:500',
         ], [
@@ -102,6 +108,15 @@ class SettingsController extends Controller
             'is_standard' => trim((string) ($pick('is_standard', 'isStandard') ?? '')),
             'bis_license' => trim((string) ($pick('bis_license', 'bisLicense') ?? '')),
             'invoice_footer_image' => trim((string) ($pick('invoice_footer_image', 'invoiceFooterImage') ?? '')),
+            'invoice_footer_width' => ($pick('invoice_footer_width', 'invoiceFooterWidth') !== null && $pick('invoice_footer_width', 'invoiceFooterWidth') !== '')
+                ? (string) max(20, min(100, (int) $pick('invoice_footer_width', 'invoiceFooterWidth')))
+                : '',
+            'invoice_footer_height' => ($pick('invoice_footer_height', 'invoiceFooterHeight') !== null && $pick('invoice_footer_height', 'invoiceFooterHeight') !== '')
+                ? (string) max(40, min(240, (int) $pick('invoice_footer_height', 'invoiceFooterHeight')))
+                : '',
+            'invoice_footer_align' => in_array(strtolower(trim((string) ($pick('invoice_footer_align', 'invoiceFooterAlign') ?? ''))), ['left', 'center', 'right'], true)
+                ? strtolower(trim((string) $pick('invoice_footer_align', 'invoiceFooterAlign')))
+                : '',
         ];
 
         foreach ($pairs as $key => $value) {
@@ -198,6 +213,16 @@ class SettingsController extends Controller
             'bis_license' => $s['bis_license'],
             'invoiceFooterImage' => $footerImage,
             'invoice_footer_image' => $footerImage,
+            'invoiceFooterWidth' => max(20, min(100, (int) ($s['invoice_footer_width'] ?? 100))),
+            'invoice_footer_width' => max(20, min(100, (int) ($s['invoice_footer_width'] ?? 100))),
+            'invoiceFooterHeight' => max(40, min(240, (int) ($s['invoice_footer_height'] ?? 120))),
+            'invoice_footer_height' => max(40, min(240, (int) ($s['invoice_footer_height'] ?? 120))),
+            'invoiceFooterAlign' => in_array(strtolower((string) ($s['invoice_footer_align'] ?? 'center')), ['left', 'center', 'right'], true)
+                ? strtolower((string) ($s['invoice_footer_align'] ?? 'center'))
+                : 'center',
+            'invoice_footer_align' => in_array(strtolower((string) ($s['invoice_footer_align'] ?? 'center')), ['left', 'center', 'right'], true)
+                ? strtolower((string) ($s['invoice_footer_align'] ?? 'center'))
+                : 'center',
             'terms' => $s['terms'],
         ];
     }

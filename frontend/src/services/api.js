@@ -371,6 +371,7 @@ export const SalesAPI = {
       invoiceNumber: inv.invoice_number || inv.id,
       customerName: inv.customer_name || '',
       customerPhone: inv.customer_phone || '',
+      customerVehicleNumber: inv.customer_vehicle_number || inv.customerVehicleNumber || '',
       customerGstin: inv.customer_gstin || '',
       customerAddress: inv.customer_address || '',
       shippingName: inv.shipping_name || '',
@@ -416,6 +417,7 @@ export const SalesAPI = {
   createInvoice: async ({
     customerName,
     customerPhone,
+    customerVehicleNo = '',
     customerGstin = '',
     customerAddress = '',
     shippingName = '',
@@ -445,6 +447,7 @@ export const SalesAPI = {
       body: JSON.stringify({
         customer_name: customerName,
         customer_phone: customerPhone,
+        customer_vehicle_number: customerVehicleNo ? String(customerVehicleNo).trim().toUpperCase() : null,
         customer_gstin: customerGstin ? String(customerGstin).trim().toUpperCase() : null,
         customer_address: customerAddress ? String(customerAddress).trim() : null,
         shipping_name: shippingName ? String(shippingName).trim() : null,

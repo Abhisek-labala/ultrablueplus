@@ -76,6 +76,7 @@ export interface Invoice {
   invoice_number: string;
   customer_name: string;
   customer_phone: string;
+  customer_vehicle_number?: string;
   customer_gstin?: string;
   customer_address?: string;
   shipping_name?: string;
@@ -249,6 +250,7 @@ export const OperatorAPI = {
   createInvoice: async (invoiceData: {
     customer_name: string;
     customer_phone: string;
+    customer_vehicle_number?: string | null;
     customer_gstin?: string | null;
     customer_address?: string | null;
     shipping_name?: string | null;

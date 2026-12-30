@@ -75,6 +75,7 @@ export const SalesHistoryScreen = () => {
         : 'N/A',
       customerName: inv.customer_name || 'Counter Customer',
       customerPhone: inv.customer_phone || '',
+      customerVehicleNumber: inv.customer_vehicle_number || undefined,
       customerGstin: inv.customer_gstin || undefined,
       customerAddress: inv.customer_address || undefined,
       shippingName: inv.shipping_name || undefined,
