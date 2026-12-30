@@ -1,5 +1,6 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system/legacy';
 import axios from 'axios';
 import { Alert, Linking } from 'react-native';
 import { COMPANY_INFO, numberToWords, updateCompanyInfoCache } from '../config/companyInfo';
@@ -259,6 +260,7 @@ export const generateReceiptHtml = (
     <!DOCTYPE html>
     <html>
       <head>
+        <title>${data.invoiceNumber}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
         <style>
           @page {
@@ -752,13 +754,29 @@ export const printOrShareReceipt = async (data: InvoiceReceiptData): Promise<voi
     const logos = await resolveLogoDataUris(serverOrigin);
     const html = generateReceiptHtml(data, logos);
     const { uri } = await Print.printToFileAsync({ html, ...A4_PRINT_OPTIONS });
+    let shareUri = uri;
+    const safeInvoiceNo = (data.invoiceNumber || 'Invoice').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const dir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+    if (dir) {
+      const targetUri = `${dir}${safeInvoiceNo}.pdf`;
+      try {
+        const existing = await FileSystem.getInfoAsync(targetUri);
+        if (existing.exists) {
+          await FileSystem.deleteAsync(targetUri, { idempotent: true });
+        }
+        await FileSystem.moveAsync({ from: uri, to: targetUri });
+        shareUri = targetUri;
+      } catch {
+        shareUri = uri;
+      }
+    }
 
     const isAvailable = await Sharing.isAvailableAsync();
     if (isAvailable) {
-      await Sharing.shareAsync(uri, {
+      await Sharing.shareAsync(shareUri, {
         UTI: '.pdf',
         mimeType: 'application/pdf',
-        dialogTitle: `Tax Invoice #${data.invoiceNumber} - ${COMPANY_INFO.brandName}`,
+        dialogTitle: `${data.invoiceNumber}.pdf`,
       });
     } else {
       await Print.printAsync({ html, ...A4_PRINT_OPTIONS });

@@ -698,7 +698,7 @@ class InvoiceController extends Controller
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>Tax Invoice - {$invoice->invoice_number}</title>
+    <title>{$invoice->invoice_number}</title>
     <style>
         @page {
             size: a4 portrait;
@@ -990,7 +990,7 @@ HTML;
             $dompdf->setPaper('a4', 'portrait');
             $dompdf->render();
 
-            $filename = "Tax_Invoice_{$invoice->invoice_number}.pdf";
+            $filename = "{$invoice->invoice_number}.pdf";
             $disposition = $request->query('inline') ? 'inline' : 'attachment';
 
             return response($dompdf->output(), 200, [
@@ -1000,7 +1000,10 @@ HTML;
                 'Pragma' => 'no-cache',
                 'Expires' => '0',
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Invoice PDF generation failed: ' . $e->getMessage(), [
+                'invoice_id' => $id,
+            ]);
             // Fallback to HTML if PDF engine encountered an unexpected error
             return response($html)->header('Content-Type', 'text/html; charset=UTF-8');
         }

@@ -311,13 +311,18 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
             const blobUrl = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = blobUrl;
-            link.download = `Tax_Invoice_${invNo || 'UltraBlue'}.pdf`;
+            link.download = `${invNo || 'UltraBlue'}.pdf`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
             setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
             return;
           }
+          console.warn('Backend PDF endpoint did not return application/pdf:', {
+            pdfUrl,
+            status: res.status,
+            contentType
+          });
         } catch (backendErr) {
           console.warn('Backend PDF download failed, falling back to client render:', backendErr);
         }
@@ -542,7 +547,7 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
         const imgData = canvas.toDataURL('image/png');
         const pdfPrintHeight = (canvas.height * PDF_PRINT_WIDTH) / canvas.width;
         pdf.addImage(imgData, 'PNG', MARGIN_X, MARGIN_Y, PDF_PRINT_WIDTH, Math.min(pdfPrintHeight, MAX_PAGE_HEIGHT_MM));
-        pdf.save(`Tax_Invoice_${invNo || 'UltraBlue'}.pdf`);
+        pdf.save(`${invNo || 'UltraBlue'}.pdf`);
         return;
       }
 
@@ -650,7 +655,7 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
         pdf.addImage(imgData, 'PNG', MARGIN_X, MARGIN_Y, PDF_PRINT_WIDTH, Math.min(pdfPrintHeight, MAX_PAGE_HEIGHT_MM));
       }
 
-      pdf.save(`Tax_Invoice_${invNo || 'UltraBlue'}.pdf`);
+      pdf.save(`${invNo || 'UltraBlue'}.pdf`);
     } catch (err) {
       console.error('PDF generation error:', err);
       handlePrint();
@@ -683,7 +688,7 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
         <html>
           <head>
             <meta charset="utf-8" />
-            <title>Tax Invoice #${invNo || 'UltraBlue'}</title>
+            <title>${invNo || 'UltraBlue'}</title>
             <style>
               @page {
                 size: A4 portrait;
