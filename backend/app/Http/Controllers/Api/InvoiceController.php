@@ -475,6 +475,8 @@ class InvoiceController extends Controller
         $cin = $companySettings['cin'] ?? 'U23209OR2026PTC048912';
         $phone = $companySettings['sales_hotline'] ?? ($companySettings['phone'] ?? ($invoice->location_phone ?: '+91 9853675971'));
         $email = $companySettings['email'] ?? 'ayush.greenenergy1@gmail.com';
+        $website = trim((string) ($companySettings['portal_url'] ?? 'https://ultrablueplus.com'));
+        $websiteDisplay = preg_replace('#^https?://#i', '', rtrim($website, '/'));
         $state = strtoupper($invoice->location_state ?: ($companySettings['state'] ?? 'ODISHA'));
         $stateCode = $companySettings['state_code'] ?? '21';
         $defaultHsn = $companySettings['default_hsn'] ?? '31021000';
@@ -522,7 +524,7 @@ class InvoiceController extends Controller
             $ultraBlueLogoPath = base_path('../frontend/public/images/ultrablue_brand_logo.png');
         }
         $ultraBlueLogoDataUri = file_exists($ultraBlueLogoPath) ? ('data:image/png;base64,' . base64_encode(file_get_contents($ultraBlueLogoPath))) : '';
-        $ultraBlueLogoImgTag = $ultraBlueLogoDataUri ? "<img src=\"{$ultraBlueLogoDataUri}\" alt=\"UltraBlue+ Diesel Exhaust Fluid\" style=\"width: 100%; height: 58px; object-fit: fill; display: block;\">" : "";
+        $ultraBlueLogoImgTag = $ultraBlueLogoDataUri ? "<img src=\"{$ultraBlueLogoDataUri}\" alt=\"UltraBlue+ Diesel Exhaust Fluid\" style=\"width: 100%; height: auto; display: block;\">" : "";
 
         // Recipient optional phone, GSTIN & billing address
         $customerNameVal = htmlspecialchars(trim((string) ($invoice->customer_name ?? 'Valued Customer')), ENT_QUOTES, 'UTF-8');
@@ -710,6 +712,8 @@ class InvoiceController extends Controller
             $num = $idx + 1;
             $termsHtml .= "{$num}. {$term}<br>";
         }
+
+        $websiteRowHtml = $websiteDisplay !== '' ? "<div><span style=\"color: #64748b;\">Website:</span> " . htmlspecialchars($websiteDisplay, ENT_QUOTES, 'UTF-8') . "</div>" : '';
 
         // Clean, standard A4 printable and Dompdf-compatible HTML document (matching web Print layout)
         $html = <<<HTML
@@ -912,19 +916,20 @@ class InvoiceController extends Controller
         </table>
     </div>
 
-        <!-- Single-Row Official Company Header: Left Stretched Logo + Small Company Info | Right GST Details -->
+        <!-- Single-Row Official Company Header: Left 49% Logo (aligned with Invoice Info) | Right GST Details -->
         <table style="border-bottom: 2px solid #0056D2; padding-bottom: 6px;">
                     <tr>
-                        <td width="58%" style="vertical-align: middle; text-align: left; padding-right: 10px;">
+                        <td width="49%" style="vertical-align: middle; text-align: left; padding: 0;">
                             {$ultraBlueLogoImgTag}
                             <div class="brand-title">{$companyName}</div>
                         </td>
-                        <td width="3%"></td>
-                        <td width="39%" align="right" style="vertical-align: middle;">
-                            <div class="statutory-box">
+                        <td width="2%"></td>
+                        <td width="49%" align="right" style="vertical-align: middle; padding: 0;">
+                            <div class="statutory-box" style="display: inline-block; min-width: 205px;">
                                 <div><span style="color: #64748b;">GSTIN:</span> <strong style="font-family: monospace; color: #0056D2; font-size: 9.5px;">{$gstin}</strong></div>
                                 <div style="margin-top: 2px;"><span style="color: #64748b;">Helpline:</span> {$phone}</div>
                                 <div><span style="color: #64748b;">Email:</span> {$email}</div>
+                                {$websiteRowHtml}
                             </div>
                         </td>
                     </tr>

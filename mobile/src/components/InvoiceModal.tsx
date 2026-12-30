@@ -152,6 +152,11 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ visible, onClose, in
                   {!!COMPANY_INFO.email && (
                     <Text style={styles.statutoryMeta}>Email: {COMPANY_INFO.email}</Text>
                   )}
+                  {!!COMPANY_INFO.portalUrl && (
+                    <Text style={styles.statutoryMeta}>
+                      Website: {COMPANY_INFO.portalUrl.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
+                    </Text>
+                  )}
                 </View>
               </View>
 

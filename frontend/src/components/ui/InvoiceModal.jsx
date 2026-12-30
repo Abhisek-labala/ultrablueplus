@@ -194,8 +194,10 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
     gstin: COMPANY_INFO.gstin,
     cin: COMPANY_INFO.cin,
     phone: COMPANY_INFO.salesHotline || COMPANY_INFO.phone || '',
-    email: COMPANY_INFO.email || ''
+    email: COMPANY_INFO.email || '',
+    website: COMPANY_INFO.portalUrl || 'https://ultrablueplus.com'
   };
+  const websiteDisplay = (companyData.website || '').replace(/^https?:\/\//i, '').replace(/\/$/, '');
 
   if (!invoice) return null;
 
@@ -353,19 +355,17 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
 
         const headerRow = node.querySelector('.invoice-header-row');
         if (headerRow) {
-          headerRow.style.display = 'flex';
-          headerRow.style.flexWrap = 'nowrap';
-          headerRow.style.justifyContent = 'space-between';
+          headerRow.style.display = 'grid';
+          headerRow.style.gridTemplateColumns = '1fr 1fr';
           headerRow.style.alignItems = 'center';
-          headerRow.style.gap = '12px';
+          headerRow.style.gap = '10px';
           headerRow.style.paddingBottom = '8px';
           headerRow.style.marginBottom = '8px';
         }
         const headerLeft = node.querySelector('.invoice-header-left');
         if (headerLeft) {
-          headerLeft.style.flex = '0 0 58%';
-          headerLeft.style.width = '58%';
-          headerLeft.style.maxWidth = '58%';
+          headerLeft.style.width = '100%';
+          headerLeft.style.maxWidth = '100%';
           headerLeft.style.minWidth = '0';
           const logoWrap = headerLeft.querySelector('.ub-logo-container');
           if (logoWrap) {
@@ -375,9 +375,9 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
           const logoImg = headerLeft.querySelector('img');
           if (logoImg) {
             logoImg.style.width = '100%';
-            logoImg.style.height = '58px';
+            logoImg.style.height = 'auto';
             logoImg.style.maxWidth = '100%';
-            logoImg.style.objectFit = 'fill';
+            logoImg.style.objectFit = 'contain';
           }
         }
         const refStrip = node.querySelector('.invoice-page-ref-strip');
@@ -746,18 +746,16 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
                 font-size: 9.5px !important;
               }
               .invoice-header-row {
-                display: flex !important;
-                flex-wrap: nowrap !important;
-                justify-content: space-between !important;
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
                 align-items: center !important;
-                gap: 12px !important;
+                gap: 10px !important;
                 padding-bottom: 8px !important;
                 margin-bottom: 8px !important;
               }
               .invoice-header-left {
-                flex: 0 0 58% !important;
-                width: 58% !important;
-                max-width: 58% !important;
+                width: 100% !important;
+                max-width: 100% !important;
                 min-width: 0 !important;
               }
               .invoice-header-left .ub-logo-container {
@@ -766,9 +764,12 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
               }
               .invoice-header-left img {
                 width: 100% !important;
-                height: 58px !important;
+                height: auto !important;
                 max-width: 100% !important;
-                object-fit: fill !important;
+                object-fit: contain !important;
+              }
+              .invoice-statutory-box {
+                justify-self: end !important;
               }
               .invoice-info-grid {
                 display: grid !important;
@@ -955,21 +956,22 @@ export const InvoiceModal = ({ isOpen, onClose, invoice }) => {
             <thead className="invoice-print-thead">
               <tr>
                 <td style={{ padding: 0 }}>
-                  {/* Single-Row Header: Left ~1/3 Logo + Small Company Info | Right GST & Statutory Details */}
-                  <div className="invoice-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #0056D2', paddingBottom: '12px', marginBottom: '12px', flexWrap: 'wrap', gap: '12px' }}>
-                    {/* Left: Stretched Logo + Small Company Name */}
-                    <div className="invoice-header-left" style={{ flex: '0 1 58%', minWidth: '240px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
-                      <Logo size="large" variant="light" subtitle={true} fullWidth={true} stretch={true} />
+                  {/* Single-Row Header: Left 50% Logo (aligned with Invoice Info) | Right GST & Statutory Details */}
+                  <div className="invoice-header-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', alignItems: 'center', borderBottom: '2px solid #0056D2', paddingBottom: '12px', marginBottom: '12px', gap: '14px' }}>
+                    {/* Left: Logo aligned with Invoice & Dispensing Info + Small Company Name */}
+                    <div className="invoice-header-left" style={{ width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
+                      <Logo size="large" variant="light" subtitle={true} fullWidth={true} stretch={false} />
                       <h2 style={{ margin: '2px 0 0 0', fontSize: '12.5px', fontWeight: 800, color: '#15803D', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
                         {companyData.name}
                       </h2>
                     </div>
 
                     {/* Right: Statutory Registration Details */}
-                    <div className="invoice-statutory-box" style={{ textAlign: 'right', fontSize: '11px', color: '#334155', backgroundColor: '#F8FAFC', padding: '9px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', minWidth: '215px', marginLeft: 'auto' }}>
+                    <div className="invoice-statutory-box" style={{ justifySelf: 'end', textAlign: 'right', fontSize: '11px', color: '#334155', backgroundColor: '#F8FAFC', padding: '9px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', minWidth: '215px' }}>
                       <div><span style={{ color: '#64748B' }}>GSTIN:</span> <strong style={{ fontFamily: 'monospace', color: '#0056D2', fontSize: '12px' }}>{companyData.gstin}</strong></div>
                       {companyData.phone && <div style={{ color: '#64748B', marginTop: '3px', fontSize: '10px' }}>Helpline: {companyData.phone}</div>}
                       {companyData.email && <div style={{ color: '#64748B', fontSize: '10px' }}>Email: {companyData.email}</div>}
+                      {websiteDisplay && <div style={{ color: '#64748B', fontSize: '10px' }}>Website: {websiteDisplay}</div>}
                     </div>
                   </div>
 

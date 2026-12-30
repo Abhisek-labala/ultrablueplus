@@ -308,9 +308,9 @@ export const generateReceiptHtml = (
             margin-bottom: 8px;
           }
           .invoice-header-left {
-            flex: 0 0 58%;
-            width: 58%;
-            max-width: 58%;
+            flex: 0 0 calc(50% - 6px);
+            width: calc(50% - 6px);
+            max-width: calc(50% - 6px);
           }
           .brand-title {
             font-size: 12px;
@@ -478,12 +478,12 @@ export const generateReceiptHtml = (
       <body>
         <div class="printable-invoice-container">
           <div class="invoice-main-body">
-          <!-- Single-Row Header: Left 1/3 Logo + Small Company Info | Right GST Details -->
+          <!-- Single-Row Header: Left 50% Logo (aligned with Invoice Info) | Right GST Details -->
           <div class="invoice-header">
             <div class="invoice-header-left">
               ${
                 logos.brandLogoUri
-                  ? `<img src="${logos.brandLogoUri}" alt="${COMPANY_INFO.brandName}" style="width: 100%; height: 58px; object-fit: fill; display: block;" />`
+                  ? `<img src="${logos.brandLogoUri}" alt="${COMPANY_INFO.brandName}" style="width: 100%; height: auto; display: block;" />`
                   : `<div class="brand-title" style="color: #0056D2;">${COMPANY_INFO.brandName}</div>`
               }
               <div class="brand-title">${COMPANY_INFO.name}</div>
@@ -492,6 +492,7 @@ export const generateReceiptHtml = (
               <div><span style="color: #64748B;">GSTIN:</span> <strong style="font-family: monospace; color: #0056D2; font-size: 12px;">${COMPANY_INFO.gstin}</strong></div>
               <div style="color: #64748B; font-size: 10px; margin-top: 4px;">Helpline: ${COMPANY_INFO.supportPhone}</div>
               <div style="color: #64748B; font-size: 10px;">Email: ${COMPANY_INFO.email}</div>
+              ${COMPANY_INFO.portalUrl ? `<div style="color: #64748B; font-size: 10px;">Website: ${COMPANY_INFO.portalUrl.replace(/^https?:\/\//i, '').replace(/\/$/, '')}</div>` : ''}
             </div>
           </div>
 
