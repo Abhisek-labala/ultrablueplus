@@ -489,18 +489,26 @@ class InvoiceController extends Controller
         $cin = $companySettings['cin'] ?? 'U23209OR2026PTC048912';
         $phone = $invoice->location_phone ?: ($companySettings['phone'] ?? '+91 9853675971');
         $email = $companySettings['email'] ?? 'ayush.greenenergy1@gmail.com';
-        $state = $invoice->location_state ?: ($companySettings['state'] ?? 'Odisha');
+        $state = strtoupper($invoice->location_state ?: ($companySettings['state'] ?? 'ODISHA'));
         $stateCode = $companySettings['state_code'] ?? '21';
         $defaultHsn = $companySettings['default_hsn'] ?? '31021000';
         $manufacturerName = $companySettings['manufacturer'] ?? 'Ayush Green Energy';
 
-        $dateFormatted = date('d M Y, h:i A', strtotime($invoice->created_at));
-        $grandTotalFormatted = number_format((float) $invoice->grand_total, 2);
-        $subtotalFormatted = number_format((float) $invoice->subtotal, 2);
-        $taxableFormatted = number_format((float) $invoice->taxable_amount, 2);
-        $cgstFormatted = number_format((float) $invoice->cgst_amount, 2);
-        $sgstFormatted = number_format((float) $invoice->sgst_amount, 2);
-        $discountFormatted = number_format((float) $invoice->discount_amount, 2);
+        $dateFormatted = date('d M Y, g:i a', strtotime($invoice->created_at));
+        $grandTotalFormatted = $this->formatINR($invoice->grand_total);
+        $subtotalFormatted = $this->formatINR($invoice->subtotal);
+        $taxableFormatted = $this->formatINR($invoice->taxable_amount);
+        $cgstFormatted = $this->formatINR($invoice->cgst_amount);
+        $sgstFormatted = $this->formatINR($invoice->sgst_amount);
+        $discountVal = (float) $invoice->discount_amount;
+        $discountFormatted = $this->formatINR($discountVal);
+        $discountRowHtml = $discountVal > 0.001
+            ? "
+                                <tr>
+                                    <td style=\"color: #16a34a; font-weight: bold;\">Counter Discount:</td>
+                                    <td align=\"right\" style=\"color: #16a34a; font-weight: bold;\">- ₹ {$discountFormatted}</td>
+                                </tr>"
+            : '';
 
         // Calculate Round Off amount if present
         $rawTaxSum = floatval($invoice->taxable_amount) + floatval($invoice->cgst_amount) + floatval($invoice->sgst_amount);
@@ -632,8 +640,8 @@ class InvoiceController extends Controller
                 }
             }
             $footerBannerHtml = "
-                <div style=\"margin-top: 10px; border-top: 1px dashed #cbd5e1; padding-top: 8px; text-align: center;\">
-                    <img src=\"{$footerImgSrc}\" alt=\"Promotional Banner\" style=\"max-width: 100%; max-height: 85px; width: 100%; object-fit: contain; border-radius: 4px;\">
+                <div style=\"margin-top: 12px; border-top: 1px dashed #cbd5e1; padding-top: 10px; text-align: center;\">
+                    <img src=\"{$footerImgSrc}\" alt=\"Promotional Banner\" style=\"max-width: 100%; max-height: 82px; width: auto; height: auto; display: inline-block; border-radius: 4px;\">
                 </div>";
         }
 
@@ -642,20 +650,24 @@ class InvoiceController extends Controller
         foreach ($items as $item) {
             $hsn = $item->hsn_code ?: $defaultHsn;
             $qty = $item->quantity;
-            $unitPrice = number_format((float) $item->unit_price, 2);
-            $lineTotal = number_format((float) $item->line_total, 2);
+            $unitPrice = $this->formatINR($item->unit_price);
+            $lineTotal = $this->formatINR($item->line_total);
             $bg = $sno % 2 === 0 ? '#f8fafc' : '#ffffff';
+            $batchNumber = trim((string) ($item->batch_number ?? ''));
+            $metaLine = $batchNumber !== ''
+                ? "Batch No: {$batchNumber}"
+                : "Pack: {$item->pack_size} | SKU: {$item->sku}";
             $itemsHtml .= "
                 <tr style='background-color: {$bg};'>
-                    <td style='text-align: center; padding: 7px 8px; border-bottom: 1px solid #e2e8f0;'>{$sno}</td>
-                    <td style='padding: 7px 8px; border-bottom: 1px solid #e2e8f0;'>
-                        <strong style='color: #0f172a; font-size: 11.5px;'>{$item->product_name}</strong>
-                        <div style='font-size: 9.5px; color: #0284c7; margin-top: 1px;'>Pack: {$item->pack_size} | SKU: {$item->sku}</div>
+                    <td style='text-align: center; padding: 8px 8px; border-bottom: 1px solid #e2e8f0;'>{$sno}</td>
+                    <td style='padding: 8px 8px; border-bottom: 1px solid #e2e8f0;'>
+                        <strong style='color: #0f172a; font-size: 11px;'>{$item->product_name}</strong>
+                        <div style='font-size: 9px; color: #0284c7; margin-top: 2px;'>{$metaLine}</div>
                     </td>
-                    <td style='text-align: center; padding: 7px 8px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-size: 10.5px;'>{$hsn}</td>
-                    <td style='text-align: center; padding: 7px 8px; border-bottom: 1px solid #e2e8f0; font-weight: bold; color: #0369a1;'>{$qty}</td>
-                    <td style='text-align: right; padding: 7px 8px; border-bottom: 1px solid #e2e8f0;'>₹ {$unitPrice}</td>
-                    <td style='text-align: right; padding: 7px 8px; border-bottom: 1px solid #e2e8f0; font-weight: bold;'>₹ {$lineTotal}</td>
+                    <td style='text-align: center; padding: 8px 8px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-size: 10px;'>{$hsn}</td>
+                    <td style='text-align: center; padding: 8px 8px; border-bottom: 1px solid #e2e8f0; font-weight: bold; color: #0369a1;'>{$qty}</td>
+                    <td style='text-align: right; padding: 8px 8px; border-bottom: 1px solid #e2e8f0;'>₹ {$unitPrice}</td>
+                    <td style='text-align: right; padding: 8px 8px; border-bottom: 1px solid #e2e8f0; font-weight: bold;'>₹ {$lineTotal}</td>
                 </tr>
             ";
             $sno++;
@@ -867,7 +879,7 @@ class InvoiceController extends Controller
                                 <tr><td style="color: #64748b;">Contact Mobile:</td><td><strong>{$invoice->customer_phone}</strong></td></tr>
                                 {$recipientExtraRows}
                                 <tr><td style="color: #64748b;">Payment Method:</td><td><strong style="color: #059669;">{$invoice->payment_method}</strong></td></tr>
-                                <tr><td style="color: #64748b;">Payment Status:</td><td><strong>{$invoice->payment_status}</strong></td></tr>
+                                <tr><td style="color: #64748b;">Payment Status:</td><td><span style="display: inline-block; background-color: #dcfce7; color: #166534; font-weight: bold; font-size: 8.5px; padding: 1px 6px; border-radius: 3px;">{$invoice->payment_status}</span></td></tr>
                             </table>
                         </td>
                     </tr>
@@ -920,10 +932,7 @@ class InvoiceController extends Controller
                                     <td style="color: #64748b;">Gross Subtotal:</td>
                                     <td align="right"><strong>₹ {$subtotalFormatted}</strong></td>
                                 </tr>
-                                <tr>
-                                    <td style="color: #16a34a; font-weight: bold;">Counter Discount:</td>
-                                    <td align="right" style="color: #16a34a; font-weight: bold;">- ₹ {$discountFormatted}</td>
-                                </tr>
+                                {$discountRowHtml}
                                 <tr style="border-top: 1px dashed #e2e8f0;">
                                     <td style="color: #64748b; padding-top: 3px;">Total Taxable Value:</td>
                                     <td align="right" style="padding-top: 3px;"><strong>₹ {$taxableFormatted}</strong></td>
@@ -1007,6 +1016,22 @@ HTML;
             // Fallback to HTML if PDF engine encountered an unexpected error
             return response($html)->header('Content-Type', 'text/html; charset=UTF-8');
         }
+    }
+
+    private function formatINR($num)
+    {
+        $val = (float) $num;
+        $isNegative = $val < 0;
+        $val = abs($val);
+        $formatted = number_format($val, 2, '.', '');
+        [$intPart, $decPart] = explode('.', $formatted);
+        if (strlen($intPart) > 3) {
+            $lastThree = substr($intPart, -3);
+            $rest = substr($intPart, 0, -3);
+            $rest = preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', $rest);
+            $intPart = $rest . ',' . $lastThree;
+        }
+        return ($isNegative ? '-' : '') . $intPart . '.' . $decPart;
     }
 
     private function numberToWords($num)
